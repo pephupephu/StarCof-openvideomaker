@@ -2,22 +2,25 @@
 
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | 한국어 | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
-**새로 공개된 AI 모델을 약 60초 분량의 음성 복제·실측 데이터 기반 리뷰 영상으로 만들어 주는 AI 에이전트 파이프라인.**
+**주제 제한 없는 AI 에이전트 기반 영상 제작 파이프라인: 어떤 주제나 대본이든 약 60초 분량의 음성 복제·Remotion 모션 그래픽·자막 영상으로 만들고, BGM을 믹스해 편집 가능한 패키지로 납품합니다.**
 
-StarCof OpenVideoMaker는 "모델 리뷰 즉응 SOP v2.1"을 위한 도구입니다. 파일을 읽고 쓰며 명령을 실행할 수 있는 코딩 에이전트(OpenCode / Claude Code / Codex 등)가 결정론적 오케스트레이터 `sop.py`를 통해 정보 수집 → 실측 데이터 조회 → 대본 작성 → 음성 복제 TTS → 자막 생성 → Remotion 모션 그래픽 → BGM 믹스 → 편집 가능한 영상 패키지 납품까지 수행합니다.
+StarCof OpenVideoMaker는 코딩 에이전트(OpenCode / Claude Code / Codex 등)를 위한 범용 영상 SOP입니다. 에이전트가 결정론적 오케스트레이터 `sop.py`를 통해 대본 → 음성 복제(VoiceStudio / OmniVoice) → faster-whisper 자막 → D1/D2/D3 사람 승인 게이트 → Remotion 모션 그래픽 → ffmpeg BGM 믹스 → 편집 가능한 납품 패키지까지 실행합니다.
 
-**자동 게시는 절대 하지 않으며, 실측 수치를 조작하지 않습니다.**
+**어떤 콘텐츠든 가능** — 지식 해설, 제품 소개, 뉴스 해설, 튜토리얼, 스토리 낭독 등. **선택형 모델 리뷰 프리셋**도 포함되어 free-model-radar에서 실제 벤치마크 데이터를 가져오며, 없으면 숫자를 지어내지 않고 중단합니다.
+
+**자동 게시는 절대 하지 않습니다.**
 
 ---
 
 ## 주요 특징
 
-- **실제 데이터만 사용** — 벤치마크는 [free-model-radar](https://fm.ggball.top)(`/api/results`, `/api/trends`)에서 가져오며, 모델이 없으면 숫자를 지어내지 않고 중단합니다.
-- **프리셋 음색이 아닌 음성 복제** — 로컬 [VoiceStudio / OmniVoice](https://github.com/debpalash/VoiceStudio)와 사용자 본인의 참조 음성을 사용하며, 참조 음성이 없으면 실행을 거부합니다.
+- **어떤 주제든 하나의 SOP로** — `sop.py init "<주제>"`로 작업을 만들고 대본을 쓰면 동일한 게이트와 렌더링 과정을 따릅니다.
+- **선택형 모델 리뷰 프리셋** — `intel → new → benchmark → brief`로 [free-model-radar](https://fm.ggball.top) 실측 데이터를 가져오며, 없으면 중단하고 절대 조작하지 않습니다.
+- **프리셋 음색이 아닌 음성 복제** — 로컬 [VoiceStudio / OmniVoice](https://github.com/debpalash/VoiceStudio)와 사용자 본인의 참조 음성을 사용하며, 없으면 실행을 거부합니다.
 - **편집 가능한 결과물** — Remotion 소스 프로젝트, `subtitles.srt`, `voiceover.wav`, `timeline.otio`, BGM이 믹스된 `final_montage.mp4`.
-- **3단계 사람 승인 게이트** — D1 소재, D2 첫 숏, D3 BGM을 코드에서 강제 확인합니다.
-- **대화형 설정** — `sop.py setup`이 로컬 경로를 하나씩 묻고, 경로가 없으면 다운로드 URL을 안내합니다.
-- **에이전트 친화적** — CLI 출력 ≤24줄, 긴 출력은 로그로 저장, 토큰 절약 가이드 포함.
+- **3단계 사람 승인 게이트를 코드로 강제** — D1 소재, D2 첫 숏, D3 BGM.
+- **대화형 설정** — `sop.py setup`이 경로를 묻고, 없으면 다운로드 URL을 표시.
+- **에이전트 친화적** — CLI 출력 ≤24줄, 긴 출력은 로그로, 토큰 절약 가이드 포함.
 - **다국어 문서** — 10개 언어 README와 중/영문 상세 에이전트 가이드.
 
 ---
@@ -25,10 +28,13 @@ StarCof OpenVideoMaker는 "모델 리뷰 즉응 SOP v2.1"을 위한 도구입니
 ## 파이프라인
 
 ```
-sop.py setup → doctor → intel → 사용자 모델 선택 → benchmark → brief
-→ 대본 작성 → voice(음성 복제+자막) → D1 소재 게이트
-→ D2 첫 숏 확인 → 전체 영상 렌더링 → D3 BGM 확인
+# 범용 (어떤 주제든)
+sop.py setup → doctor → sop.py init "<주제>" → 대본 → voice(음성 복제+자막)
+→ D1 소재 게이트 → D2 첫 숏 확인 → 전체 영상 렌더링 → D3 BGM 확인
 → montage(사이드체인 믹스 + OTIO) → deliver 납품
+
+# 선택형 모델 리뷰 프리셋
+intel → 사용자가 모델 선택 → new → benchmark(실측 데이터) → brief → 위와 동일
 ```
 
 ---
@@ -46,7 +52,7 @@ sop.py setup → doctor → intel → 사용자 모델 선택 → benchmark → 
 | video-talkcraft | 모션 디자인 skill(선택, 권장) | https://github.com/Vincentwei1021/video-talkcraft |
 | video-shotcraft | 숏 카드 124장 + demo(선택) | https://github.com/Vincentwei1021/video-shotcraft |
 
-**하드웨어**: OmniVoice용 VRAM 8GB 이상(12GB 이상 권장), RAM 16GB 이상, 여유 디스크 30GB 이상(60GB 이상 권장).
+**하드웨어**: VRAM 8GB 이상(12GB 이상 권장), RAM 16GB 이상, 여유 디스크 30GB 이상(60GB 이상 권장).
 
 **소재**: 10~30초의 깨끗하고 속도가 가공되지 않은, 본인 또는 허가받은 참조 음성. 상업적 이용 권리가 있는 BGM.
 
@@ -67,6 +73,16 @@ python sop.py setup
 
 # 4. VoiceStudio 실행 후 상태 점검
 python sop.py doctor
+
+# 5. 작업 생성(어떤 주제든)
+python sop.py init "주제 또는 제목" --slug my-topic
+#    또는 모델 리뷰 프리셋:
+#    python sop.py intel → python sop.py new <번호> → python sop.py benchmark <run> → python sop.py brief <run>
+
+# 6. state/runs/<run>/script.txt 작성 후:
+python sop.py voice <run>
+python sop.py lensflow <run>
+#    ... D2 첫 숏 확인 → 전체 영상 렌더링 → D3 BGM → sop.py montage <run> → sop.py deliver <run>
 ```
 
 `sop.py setup` 질문 항목:
@@ -93,11 +109,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 |---|---|
 | `sop.py setup` | 대화형 경로 설정, 누락 시 다운로드 URL 안내 |
 | `sop.py doctor` | Python, ffmpeg, faster-whisper, Node.js, VoiceStudio, 참조 음성, TTS, skill 확인 |
-| `sop.py intel` | 신모델 후보 최대 10개 표시(AIHOT + HuggingFace) |
-| `sop.py new <번호>` | 후보로 run 생성 |
-| `sop.py radar [키워드]` | free-model-radar 모델 검색 |
-| `sop.py benchmark <run>` | 실측 데이터 + 원본 증거 수집 |
-| `sop.py brief <run>` | 대본 작성용 요약 데이터 출력 |
+| `sop.py init "<주제>"` | 어떤 주제든 작업 생성(benchmark 불필요) |
+| `sop.py intel` / `new` / `benchmark` / `brief` | 모델 리뷰 프리셋: 후보, run 생성, 실측 데이터, 요약 |
 | `sop.py voice <run>` | 음성 복제 TTS + faster-whisper 자막 |
 | `sop.py lensflow <run>` | D1 소재 후보(소재 라이브러리 없으면 자동 스킵) |
 | `sop.py approve <run> d1\|d2\|d3` | 사람 승인 기록(D2는 `--preview` 필수) |
@@ -121,24 +134,16 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 
 ## 납품 패키지
 
-`delivery/<run>/` 구성:
-
-- `final_montage.mp4` — BGM 믹스 완료(음성 구간에서 자동 더킹)
-- `talkcraft_output.mp4` — BGM 없는 전체 영상
-- `timeline.otio` — 편집 가능한 타임라인(비디오 + 오디오 트랙)
-- `talkcraft/` — Remotion 소스 프로젝트(`node_modules` 제외)
-- `voiceover.wav`, `subtitles.srt`, `script.txt`
-- `benchmark.json` + `evidence/`, `trigger.json`, `first_shot.json`, `selected_shots.json`, `bgm.mp3`
-- `manifest.json` — 파일 목록과 크기
+`delivery/<run>/` 구성: `final_montage.mp4`(BGM 믹스), `talkcraft_output.mp4`(BGM 없음), `timeline.otio`, `talkcraft/`(Remotion 소스, `node_modules` 제외), `voiceover.wav`, `subtitles.srt`, `script.txt`, `trigger.json`, `first_shot.json`, `selected_shots.json`, `bgm.mp3`, `manifest.json`. 모델 리뷰 프리셋은 `benchmark.json` + `evidence/`도 포함합니다.
 
 ---
 
 ## 문서
 
-- [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — 전체 워크플로, 설정, TTS 주의점, 게이트, 문제 해결
-- [Agent 使用指南(简体中文)](docs/AGENT_GUIDE.zh-CN.md) — 중국어 상세 가이드
-- [Agent skill 진입점](skills/model-review-agent/SKILL.md)
-- [영상 기술 조사](docs/video-tech-research.md) — Remotion / 영상 오픈소스 조사
+- [Agent Guide (English)](docs/AGENT_GUIDE.en.md)
+- [Agent 使用指南(简体中文)](docs/AGENT_GUIDE.zh-CN.md)
+- [Agent skill 진입점](skills/openvideomaker/SKILL.md)
+- [영상 기술 조사](docs/video-tech-research.md)
 
 ---
 

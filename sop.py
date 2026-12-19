@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""模型测评快反 Agent v2.1 — 省 token 编排器。
+"""StarCof OpenVideoMaker v2.1 — 任意主题视频流水线编排器（省 token）。
 
-脚本负责所有确定性工作（抓取/解析/门禁/打包/日志落盘），
-Agent 只负责：选模型、写口播稿、向用户确认 D1/D2/D3、转交重活给子代理。
+通用流程：init 主题 → 写口播稿 → 克隆配音+字幕 → D1/D2/D3 人工门禁 → 混音 → 交付。
+模型测评预设（可选）：intel → new → benchmark（真实数据）→ brief → 其余流程相同。
+脚本负责确定性工作（抓取/解析/门禁/混音/打包/日志落盘），
+Agent 只负责：选题、写稿、向用户确认 D1/D2/D3、转交重活给渲染子代理。
 stdout 输出有上限（每条截断 + 最多 24 行），重输出全部进 runs/<id>/logs/。
 """
 import argparse
@@ -51,7 +53,7 @@ DEFAULTS = {
 }
 
 REQUIRED_DELIVERY = [
-    "trigger.json", "benchmark.json", "script.txt", "voiceover.wav", "subtitles.srt",
+    "trigger.json", "script.txt", "voiceover.wav", "subtitles.srt",
     "selected_shots.json", "talkcraft_output.mp4", "bgm.mp3", "final_montage.mp4", "timeline.otio",
 ]
 
@@ -218,7 +220,7 @@ def next_step(st):
     rid = st["runId"]
     rd = run_dir(rid)
     g = st.get("gates", {})
-    if not (rd / "benchmark.json").exists():
+    if st.get("kind") == "model-review" and not (rd / "benchmark.json").exists():
         return f"sop.py benchmark {rid}"
     if not (rd / "script.txt").exists():
         return f"write {rd / 'script.txt'} then: sop.py voice {rid}"
@@ -369,6 +371,28 @@ def cmd_doctor(_a):
     say(["DOCTOR"] + lines)
 
 
+def cmd_init(a):
+    title = str(a.title).strip()
+    if not title:
+        die("BAD_TITLE", "需要主题/标题")
+    slug = slugify(a.slug or title)
+    if slug == "model":
+        slug = "video"
+    rid = f"{slug}-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    rd = run_dir(rid)
+    (rd / "logs").mkdir(parents=True, exist_ok=True)
+    wj(rd / "trigger.json", {
+        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.1",
+        "kind": "generic", "title": title, "sourceUrl": a.source or "",
+    })
+    save_state({
+        "runId": rid, "createdAt": now(), "kind": "generic", "title": title,
+        "gates": {"d1": "pending", "d2": "pending", "d3": "pending"},
+        "artifacts": {}, "delivered": False,
+    })
+    say([f"run {rid}", f"topic {title}", f"next: write {rd / 'script.txt'} then: sop.py voice {rid}"])
+
+
 # ---------- 情报 ----------
 def cmd_intel(a):
     ts = now()
@@ -480,11 +504,11 @@ def cmd_new(a):
     rd = run_dir(rid)
     (rd / "logs").mkdir(parents=True, exist_ok=True)
     wj(rd / "trigger.json", {
-        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker (model-review-agent v2.1)",
-        "model": c, "intelGeneratedAt": data.get("generatedAt"),
+        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.1",
+        "kind": "model-review", "model": c, "intelGeneratedAt": data.get("generatedAt"),
     })
     save_state({
-        "runId": rid, "createdAt": now(), "model": c["name"],
+        "runId": rid, "createdAt": now(), "kind": "model-review", "model": c["name"],
         "gates": {"d1": "pending", "d2": "pending", "d3": "pending"},
         "artifacts": {}, "delivered": False,
     })
@@ -607,11 +631,9 @@ def cmd_voice(a):
     st = load_state(a.run)
     rid = st["runId"]
     rd = run_dir(rid)
-    if not (rd / "benchmark.json").exists():
-        die("NO_BENCHMARK", f"先生成 benchmark.json: sop.py benchmark {rid}")
     script = rd / "script.txt"
     if not script.exists() or script.stat().st_size < 20:
-        die("NO_SCRIPT", f"先写 {script}（用 sop.py brief {rid} 的摘要）")
+        die("NO_SCRIPT", f"先写 {script}（用 sop.py brief {rid} 的摘要，或自行撰写主题口播稿）")
     ref = cfg.get("voice_ref_wav") or os.environ.get("USER_VOICE_WAV", "")
     if not ref or not Path(ref).exists():
         die("REF_AUDIO_MISSING", "未提供参考音频 (<USER_VOICE_WAV>)，不使用默认音色。在 config.json 填 voice_ref_wav")
@@ -751,7 +773,10 @@ def cmd_approve(a):
     if gate == "d2":
         if gates.get("d2") == "approved":
             die("GATE_DONE", "D2 已确认")
-        missing = [f for f in ("benchmark.json", "script.txt", "voiceover.wav", "subtitles.srt", "selected_shots.json") if not (rd / f).exists()]
+        req = ["script.txt", "voiceover.wav", "subtitles.srt", "selected_shots.json"]
+        if st.get("kind") == "model-review":
+            req.insert(0, "benchmark.json")
+        missing = [f for f in req if not (rd / f).exists()]
         if missing:
             die("PREREQ_MISSING", "缺少: " + ", ".join(missing))
         if not a.preview:
@@ -916,6 +941,8 @@ def cmd_deliver(a):
     rd = run_dir(rid)
     gates = st["gates"]
     miss = [f for f in REQUIRED_DELIVERY if not (rd / f).exists()]
+    if st.get("kind") == "model-review" and not (rd / "benchmark.json").exists():
+        miss.append("benchmark.json")
     if gates.get("d1") not in ("approved", "skipped"):
         miss.append("D1确认")
     if gates.get("d2") != "approved":
@@ -952,7 +979,8 @@ def cmd_status(a):
         rd = run_dir(rid)
         g = st["gates"]
         have = [f for f in REQUIRED_DELIVERY if (rd / f).exists()]
-        say([f"RUN {rid} | model {st.get('model')}",
+        label = st.get("title") or st.get("model") or "?"
+        say([f"RUN {rid} | {label}",
              f"gates d1={g.get('d1')} d2={g.get('d2')} d3={g.get('d3')} delivered={bool(st.get('delivered'))}",
              "have: " + (", ".join(have) or "-"),
              f"next: {next_step(st)}"])
@@ -962,9 +990,9 @@ def cmd_status(a):
     for p in runs:
         st = rj(p / "state.json")
         if st:
-            out.append(f"- {p.name} | {st.get('model', '?')} | next: {next_step(st)}")
+            out.append(f"- {p.name} | {st.get('title') or st.get('model', '?')} | next: {next_step(st)}")
     if len(out) == 1:
-        out.append("(none) 先 sop.py intel")
+        out.append("(none) 先 sop.py init \"<主题>\" 或 sop.py intel")
     say(out)
 
 
@@ -978,6 +1006,7 @@ def main():
     p.add_argument("--talkcraft-skill", default="")
     p.add_argument("--non-interactive", action="store_true"); p.set_defaults(func=cmd_setup)
 
+    p = sub.add_parser("init"); p.add_argument("title"); p.add_argument("--slug", default=""); p.add_argument("--source", default=""); p.set_defaults(func=cmd_init)
     p = sub.add_parser("intel"); p.add_argument("--hours", type=int, default=24); p.add_argument("--limit", type=int, default=10); p.set_defaults(func=cmd_intel)
     p = sub.add_parser("new"); p.add_argument("index", type=int); p.set_defaults(func=cmd_new)
     p = sub.add_parser("radar"); p.add_argument("grep", nargs="?", default=""); p.add_argument("--limit", type=int, default=25); p.set_defaults(func=cmd_radar)

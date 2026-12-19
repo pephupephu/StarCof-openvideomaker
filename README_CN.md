@@ -2,20 +2,23 @@
 
 [English](README.md) | 简体中文 | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
-**一条由 AI Agent 驱动的视频流水线：把一个刚发布的新模型，变成 60 秒左右、克隆人声、数据真实的测评视频——产出可编辑 Remotion 工程与完整交付包。**
+**一条由 AI Agent 驱动、不限定主题的视频流水线：把任意主题或文案，做成约 60 秒、克隆人声、带 Remotion 动效与字幕的视频，自动混入 BGM，并交付可编辑的完整视频包。**
 
-StarCof OpenVideoMaker 面向「模型测评快反 SOP v2.1」。任何能读写文件、执行命令的编码 Agent（OpenCode / Claude Code / Codex 等）通过确定性编排器 `sop.py`，完成情报收集、真实实测数据抓取、口播稿撰写、克隆配音、字幕生成、Remotion 动效渲染、BGM 混音与交付打包。
+StarCof OpenVideoMaker 是面向任意编码 Agent（OpenCode / Claude Code / Codex 等）的通用视频 SOP。Agent 通过确定性编排器 `sop.py` 完成：写口播稿 → 克隆配音（VoiceStudio / OmniVoice）→ faster-whisper 字幕 → D1/D2/D3 三道人工门禁 → Remotion 动效渲染 → ffmpeg 混 BGM → 可编辑交付包。
 
-全程**不自动发布**，**绝不伪造实测数据**。
+**任何内容都能做**——知识科普、产品介绍、资讯解读、教程、故事旁白……同时内置**可选的模型测评预设**：从 free-model-radar 抓真实实测数据，找不到就停，绝不编造数字。
+
+全程**不自动发布**。
 
 ---
 
 ## 亮点
 
-- **只用真实数据** — 实测指标来自 [free-model-radar](https://fm.ggball.top)（`/api/results`、`/api/trends`）；找不到匹配就停止，绝不编造数字。
+- **任意主题，同一套 SOP** — `sop.py init "<主题>"` 创建任务，写稿后走同样的门禁与渲染流程。
+- **可选的模型测评预设** — `intel → new → benchmark → brief` 接入 [free-model-radar](https://fm.ggball.top) 真实数据；找不到匹配就停止，绝不编造。
 - **克隆人声，不用预设音色** — 本地 [VoiceStudio / OmniVoice](https://github.com/debpalash/VoiceStudio) + 用户自己的参考音频；没有参考音频直接拒绝执行。
 - **可编辑交付** — Remotion 源码工程、`subtitles.srt`、`voiceover.wav`、`timeline.otio`，以及混好 BGM 的 `final_montage.mp4`。
-- **三道人工门禁** — D1 素材、D2 首镜、D3 BGM 都写在代码里强制校验，不只是提示词。
+- **三道人工门禁（代码强制）** — D1 素材、D2 首镜、D3 BGM。
 - **交互式配置** — `sop.py setup` 逐项询问本地路径；路径缺失会提示并给出下载地址。
 - **对 Agent 友好** — CLI 输出 ≤24 行、长输出落日志、附 token 纪律指南。
 - **多语言文档** — 10 种语言 README + 中英文详细 Agent 指南。
@@ -25,10 +28,13 @@ StarCof OpenVideoMaker 面向「模型测评快反 SOP v2.1」。任何能读写
 ## 流程
 
 ```
-sop.py setup → doctor → intel → 用户选题 → benchmark → brief
-→ 写口播稿 → voice（克隆配音+字幕）→ D1 素材门禁
-→ D2 首镜预览 → 渲染全片 → D3 BGM 确认
+# 通用（任意主题）
+sop.py setup → doctor → sop.py init "<主题>" → 写口播稿 → voice（克隆配音+字幕）
+→ D1 素材门禁 → D2 首镜确认 → 渲染全片 → D3 BGM 确认
 → montage（侧链混音 + OTIO）→ deliver 交付
+
+# 可选的模型测评预设
+intel → 用户选题 → new → benchmark（真实数据）→ brief → 之后同上
 ```
 
 ---
@@ -67,6 +73,16 @@ python sop.py setup
 
 # 4. 启动 VoiceStudio，然后体检
 python sop.py doctor
+
+# 5. 创建任务（任意主题）
+python sop.py init "你的主题或标题" --slug my-topic
+#    或使用模型测评预设：
+#    python sop.py intel → python sop.py new <编号> → python sop.py benchmark <run> → python sop.py brief <run>
+
+# 6. 写 state/runs/<run>/script.txt，然后：
+python sop.py voice <run>
+python sop.py lensflow <run>
+#    ... D2 首镜预览与确认 → 渲全片 → D3 BGM → sop.py montage <run> → sop.py deliver <run>
 ```
 
 `sop.py setup` 会依次询问：
@@ -93,11 +109,12 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 |---|---|
 | `sop.py setup` | 交互式路径配置，缺依赖给下载地址 |
 | `sop.py doctor` | 检查 Python、ffmpeg、faster-whisper、Node.js、VoiceStudio、参考音频、TTS、skill |
-| `sop.py intel` | 列出 ≤10 条新模型候选（AIHOT + HuggingFace） |
-| `sop.py new <编号>` | 用候选创建 run |
+| `sop.py init "<主题>"` | 创建任意主题任务（不需要 benchmark） |
+| `sop.py intel` | 模型测评预设：列出 ≤10 条新模型候选（AIHOT + HuggingFace） |
+| `sop.py new <编号>` | 模型测评预设：用候选创建 run |
 | `sop.py radar [关键词]` | 搜索 free-model-radar 模型目录 |
-| `sop.py benchmark <run>` | 抓真实实测数据 + 原始证据 |
-| `sop.py brief <run>` | 输出写稿用的紧凑数据摘要 |
+| `sop.py benchmark <run>` | 模型测评预设：抓真实实测数据 + 原始证据 |
+| `sop.py brief <run>` | 模型测评预设：输出写稿用的紧凑数据摘要 |
 | `sop.py voice <run>` | 克隆配音 + faster-whisper 字幕 |
 | `sop.py lensflow <run>` | D1 素材候选（无素材库自动跳过） |
 | `sop.py approve <run> d1\|d2\|d3` | 写入人工确认（D2 必须带 `--preview`） |
@@ -128,7 +145,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - `timeline.otio` — 可编辑时间线（视频轨 + 音频轨）
 - `talkcraft/` — Remotion 源码工程（不含 `node_modules`）
 - `voiceover.wav`、`subtitles.srt`、`script.txt`
-- `benchmark.json` + `evidence/`、`trigger.json`、`first_shot.json`、`selected_shots.json`、`bgm.mp3`
+- `trigger.json`、`first_shot.json`、`selected_shots.json`、`bgm.mp3`
+- `benchmark.json` + `evidence/`（仅模型测评预设）
 - `manifest.json` — 文件清单与大小
 
 ---
@@ -137,7 +155,7 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 
 - [Agent 使用指南（简体中文）](docs/AGENT_GUIDE.zh-CN.md) — 完整流程、环境、TTS 踩坑、门禁、排错、验收清单
 - [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — full workflow, setup, TTS pitfalls, gates, troubleshooting
-- [Agent skill 入口](skills/model-review-agent/SKILL.md)
+- [Agent skill 入口](skills/openvideomaker/SKILL.md)
 - [视频技术调研](docs/video-tech-research.md) — Remotion / 视频开源仓库与授权调研
 
 ---

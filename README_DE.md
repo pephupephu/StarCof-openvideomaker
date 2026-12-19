@@ -2,20 +2,23 @@
 
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | Deutsch
 
-**Eine agentengesteuerte Pipeline, die ein neu veröffentlichtes KI-Modell in ein rund 60-sekündiges Review-Video mit geklonter Stimme und echten Benchmark-Daten verwandelt — inklusive editierbarem Remotion-Projekt und vollständigem Lieferpaket.**
+**Eine agentengesteuerte, themenunabhängige Videoproduktions-Pipeline: verwandelt jedes Thema oder Skript in ein rund 60-sekündiges Video mit geklonter Stimme, Remotion-Motion-Graphics, Untertiteln, gemischter BGM und einem editierbaren Lieferpaket.**
 
-StarCof OpenVideoMaker ist für den Workflow „Model Review Fast-Response SOP v2.1“ gebaut. Ein Coding-Agent (OpenCode, Claude Code, Codex usw.) steuert den deterministischen Orchestrator `sop.py`: Informationen sammeln, echte Benchmark-Daten abrufen, Skript schreiben, Stimme klonen, Untertitel erzeugen, Motion Graphics mit Remotion rendern, BGM mischen und ein editierbares Videoprojekt paketieren.
+StarCof OpenVideoMaker ist ein allgemeiner SOP für Coding-Agents (OpenCode, Claude Code, Codex usw.). Der Agent steuert den deterministischen Orchestrator `sop.py`: Skript → Stimmklon (VoiceStudio / OmniVoice) → faster-whisper-Untertitel → menschliche Gates D1/D2/D3 → Remotion-Motion-Graphics → BGM-Mix mit ffmpeg → editierbares Paket.
 
-**Kein automatisches Veröffentlichen, keine erfundenen Benchmark-Zahlen.**
+Funktioniert für **jeden Inhalt**: Erklärvideos, Produktvorstellungen, Nachrichtenanalysen, Tutorials, Erzählungen ... Ein **optionales Modell-Review-Preset** ist enthalten: es holt echte Benchmark-Daten von free-model-radar und bricht ab, statt Zahlen zu erfinden.
+
+**Kein automatisches Veröffentlichen.**
 
 ---
 
 ## Highlights
 
-- **Nur echte Daten** — Kennzahlen stammen von [free-model-radar](https://fm.ggball.top) (`/api/results`, `/api/trends`); fehlt ein Modell, bricht die Pipeline ab, statt Zahlen zu erfinden.
+- **Jedes Thema, ein SOP** — `sop.py init "<Thema>"` startet einen Run für jeden Inhalt; Skript schreiben und denselben Gates und Render-Weg folgen.
+- **Optionales Modell-Review-Preset** — `intel → new → benchmark → brief` ergänzt echte Daten von [free-model-radar](https://fm.ggball.top); fehlt ein Modell, bricht die Pipeline ab, statt Zahlen zu erfinden.
 - **Stimmklon statt Presets** — nutzt [VoiceStudio / OmniVoice](https://github.com/debpalash/VoiceStudio) lokal mit der Referenzaudio-Datei des Nutzers; ohne sie wird der Lauf verweigert.
 - **Editierbares Ergebnis** — Remotion-Quellprojekt, `subtitles.srt`, `voiceover.wav`, `timeline.otio` und `final_montage.mp4` mit gemischter BGM.
-- **Drei menschliche Gates** — Materialauswahl D1, Freigabe des ersten Shots D2 und BGM-Freigabe D3 werden im Code erzwungen.
+- **Drei menschliche Gates im Code erzwungen** — Materialauswahl D1, Freigabe des ersten Shots D2 und BGM-Freigabe D3.
 - **Interaktive Einrichtung** — `sop.py setup` fragt jeden lokalen Pfad ab; fehlt etwas, wird die Download-URL angezeigt.
 - **Agent-freundlich** — CLI-Ausgabe ≤24 Zeilen, Logs in Dateien, Token-Spar-Leitfaden.
 - **Mehrsprachige Dokumentation** — READMEs in 10 Sprachen sowie ausführliche Agent-Guides auf Chinesisch und Englisch.
@@ -25,10 +28,13 @@ StarCof OpenVideoMaker ist für den Workflow „Model Review Fast-Response SOP v
 ## Pipeline
 
 ```
-sop.py setup → doctor → intel → Nutzer wählt Modell → benchmark → brief
-→ Skript → voice (Klon + Untertitel) → D1 Material-Gate
-→ D2 Vorschau des ersten Shots → vollständiges Video rendern → D3 BGM-Freigabe
+# Generisch (jedes Thema)
+sop.py setup → doctor → sop.py init "<Thema>" → Skript → voice (Klon + Untertitel)
+→ D1 Material-Gate → D2 Vorschau des ersten Shots → vollständiges Video rendern → D3 BGM-Freigabe
 → montage (Sidechain-Mix + OTIO) → deliver Lieferung
+
+# Optionales Modell-Review-Preset
+intel → Nutzer wählt Modell → new → benchmark (echte Daten) → brief → danach wie oben
 ```
 
 ---
@@ -67,6 +73,16 @@ python sop.py setup
 
 # 4. VoiceStudio starten und prüfen
 python sop.py doctor
+
+# 5. Run starten (jedes Thema)
+python sop.py init "Dein Thema oder Titel" --slug my-topic
+#    oder das Modell-Review-Preset:
+#    python sop.py intel → python sop.py new <Nummer> → python sop.py benchmark <run> → python sop.py brief <run>
+
+# 6. state/runs/<run>/script.txt schreiben, dann:
+python sop.py voice <run>
+python sop.py lensflow <run>
+#    ... D2 Vorschau & Freigabe → vollständiges Video rendern → D3 BGM → sop.py montage <run> → sop.py deliver <run>
 ```
 
 `sop.py setup` fragt ab:
@@ -93,11 +109,8 @@ Die Konfiguration wird in `config.json` gespeichert (**in .gitignore**). Persön
 |---|---|
 | `sop.py setup` | Interaktive Pfadkonfiguration mit Download-Hinweisen |
 | `sop.py doctor` | Prüft Python, ffmpeg, faster-whisper, Node.js, VoiceStudio, Referenzaudio, TTS, Skill |
-| `sop.py intel` | Listet ≤10 Modell-Kandidaten (AIHOT + HuggingFace) |
-| `sop.py new <Nummer>` | Erstellt einen Run aus einem Kandidaten |
-| `sop.py radar [Stichwort]` | Durchsucht den free-model-radar-Katalog |
-| `sop.py benchmark <run>` | Ruft echte Benchmark-Daten und Rohbelege ab |
-| `sop.py brief <run>` | Kompakte Datenzusammenfassung fürs Skript |
+| `sop.py init "<Thema>"` | Erstellt einen generischen Run für jeden Inhalt (ohne Benchmark) |
+| `sop.py intel` / `new` / `benchmark` / `brief` | Modell-Review-Preset: Kandidaten, Run, echte Daten, Zusammenfassung |
 | `sop.py voice <run>` | Geklontes TTS + faster-whisper-Untertitel |
 | `sop.py lensflow <run>` | D1-Materialkandidaten (Auto-Skip ohne Materialbibliothek) |
 | `sop.py approve <run> d1\|d2\|d3` | Menschliche Freigabe speichern (D2 braucht `--preview`) |
@@ -128,7 +141,8 @@ Die Konfiguration wird in `config.json` gespeichert (**in .gitignore**). Persön
 - `timeline.otio` — editierbare Timeline (Video- + Audiospur)
 - `talkcraft/` — Remotion-Quellprojekt (ohne `node_modules`)
 - `voiceover.wav`, `subtitles.srt`, `script.txt`
-- `benchmark.json` + `evidence/`, `trigger.json`, `first_shot.json`, `selected_shots.json`, `bgm.mp3`
+- `trigger.json`, `first_shot.json`, `selected_shots.json`, `bgm.mp3`
+- `benchmark.json` + `evidence/` (nur beim Modell-Review-Preset)
 - `manifest.json` — Dateiliste mit Größen
 
 ---
@@ -137,7 +151,7 @@ Die Konfiguration wird in `config.json` gespeichert (**in .gitignore**). Persön
 
 - [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — kompletter Workflow, Setup, TTS-Stolperfallen, Gates, Fehlerbehebung
 - [Agent-Anleitung (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — ausführlicher chinesischer Guide
-- [Agent-Skill-Einstieg](skills/model-review-agent/SKILL.md)
+- [Agent-Skill-Einstieg](skills/openvideomaker/SKILL.md)
 - [Video-Technik-Recherche](docs/video-tech-research.md) — Open-Source-Repos zu Remotion/Video und Lizenzen
 
 ---

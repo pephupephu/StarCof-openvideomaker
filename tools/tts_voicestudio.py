@@ -91,7 +91,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--base", default="http://127.0.0.1:3900")
     ap.add_argument("--engine", default="omnivoice")
-    ap.add_argument("--profile-name", default="model-review-agent")
+    ap.add_argument("--profile-name", default="openvideomaker")
     ap.add_argument("--ref-text", default="")
     ap.add_argument("--language", default="Auto")
     ap.add_argument("--speed", type=float, default=1.0)

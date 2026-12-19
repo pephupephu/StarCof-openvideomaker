@@ -1,4 +1,4 @@
-# Remotion 商业视频 / 模型测评口播片 · 开源仓库选型调研
+# Remotion 商业视频 / 口播片 · 开源仓库选型调研
 
 > 调研日期：2026-12-18。数据来源：GitHub API / shields.io / npm registry / 官方文档（star 为当日查询值，会变动）。
 > 调研基线：一条 Remotion 4.0.519 口播片工程（已装 gsap 3.15.0、animejs 4.5.0、lottie-web 5.13.0、@remotion/{media,media-utils,paths,shapes,noise,lottie,transitions}；12 款 WebGL/GLSL 幕底；`ShotFade` 透明度叠化；`Subtitles.tsx` 整句硬切）。

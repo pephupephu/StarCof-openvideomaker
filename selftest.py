@@ -38,6 +38,41 @@ def main():
         rc, out = run(tmp, "new", "9")
         assert rc != 0, out
 
+        # 通用主题 run：不需要 benchmark，直接写稿进入 voice
+        rc, out = run(tmp, "init", "任意主题视频", "--slug", "any-topic")
+        assert rc == 0 and "run any-topic-" in out, out
+        gid = out.splitlines()[0].split()[1]
+        grd = tmp / "runs" / gid
+        gst = json.loads((grd / "state.json").read_text(encoding="utf-8"))
+        assert gst.get("kind") == "generic" and gst.get("title") == "任意主题视频", gst
+        rc, out = run(tmp, "status", gid)
+        assert rc == 0 and "script.txt" in out and "benchmark" not in out, out
+        rc, out = run(tmp, "voice", gid)
+        assert rc != 0 and "NO_SCRIPT" in out, out
+
+        # 通用 run 不需要 benchmark 也能走完门禁与交付
+        for name, size in [("script.txt", 50), ("voiceover.wav", 2000), ("subtitles.srt", 50), ("selected_shots.json", 50)]:
+            (grd / name).write_text("x" * size, encoding="utf-8")
+        rc, out = run(tmp, "lensflow", gid)
+        assert rc == 0 and "skipped" in out, out
+        (grd / "preview.png").write_bytes(b"png" * 100)
+        rc, out = run(tmp, "approve", gid, "d2", "--preview", "preview.png")
+        assert rc == 0, out
+        (grd / "talkcraft_output.mp4").write_bytes(b"0" * 20000)
+        rc, out = run(tmp, "done", gid, "d2", "--file", "talkcraft_output.mp4")
+        assert rc == 0, out
+        gbgm = tmp / "gbgm.mp3"
+        gbgm.write_bytes(b"mp3" * 500)
+        rc, out = run(tmp, "bgm", gid, str(gbgm))
+        assert rc == 0, out
+        rc, out = run(tmp, "approve", gid, "d3")
+        assert rc == 0, out
+        (grd / "final_montage.mp4").write_bytes(b"0" * 20000)
+        (grd / "timeline.otio").write_text("{}", encoding="utf-8")
+        rc, out = run(tmp, "deliver", gid)
+        assert rc == 0 and "DELIVERED" in out, out
+        assert not (grd / "benchmark.json").exists()
+
         # 预置产物（模拟前序阶段已完成）
         for name, size in [("benchmark.json", 50), ("script.txt", 50), ("voiceover.wav", 2000), ("subtitles.srt", 50), ("selected_shots.json", 50)]:
             (rd / name).write_text("x" * size, encoding="utf-8")

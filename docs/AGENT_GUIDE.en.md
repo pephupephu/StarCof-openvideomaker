@@ -1,8 +1,8 @@
 # StarCof OpenVideoMaker · Agent Guide (English)
 
-Version: v1.0 (2026-12-19)
+Version: v2.1 (2026-12-19)
 Audience: any coding agent that can read/write files and run commands (OpenCode, Claude Code, Codex, etc.).
-Goal: go from "a new model was released" to "an editable ~60s cloned-voice review video package" with reproducible steps, real benchmark data, and **no auto-publishing**.
+Goal: turn **any topic** (explainers, product intros, news breakdowns, tutorials, model reviews, ...) into an editable ~60s cloned-voice video package — reproducible, no auto-publishing.
 
 > `<REPO>` = repository root. Runtime state and artifacts live in `<REPO>/state/`; delivery packages go to `<REPO>/delivery/`.
 
@@ -10,10 +10,16 @@ Goal: go from "a new model was released" to "an editable ~60s cloned-voice revie
 
 ## 0. Pipeline at a glance
 
+**Generic (any topic)**
 ```
-sop.py setup (choose paths) → doctor → intel → user picks a topic → benchmark (real data)
-→ brief → write script → voice (cloned TTS + subtitles) → D1 footage gate
-→ D2 first-shot approval → render full video → D3 BGM approval → montage (mix + OTIO) → deliver
+sop.py setup (choose paths) → doctor → sop.py init "<topic>" → write script
+→ voice (cloned TTS + subtitles) → D1 footage gate → D2 first-shot approval
+→ render full video → D3 BGM approval → montage (mix + OTIO) → deliver
+```
+
+**Model-review preset (optional, real benchmark data)**
+```
+intel → user picks a model → new → benchmark (real data) → brief → same steps as above
 ```
 
 ---
@@ -22,15 +28,15 @@ sop.py setup (choose paths) → doctor → intel → user picks a topic → benc
 
 | Path | Purpose |
 |---|---|
-| `sop.py` | Orchestrator: setup / doctor / intel / new / radar / benchmark / brief / voice / lensflow / approve / bgm / done / montage / deliver / status |
+| `sop.py` | Orchestrator: setup / doctor / init / intel / new / radar / benchmark / brief / voice / lensflow / approve / bgm / done / montage / deliver / status |
 | `subtitle.py` | faster-whisper SRT generator (called by `sop.py voice`) |
-| `selftest.py` | Offline self-test (gates, approval records, packaging, OTIO builder) |
+| `selftest.py` | Offline self-test (generic run, gates, approval records, packaging, OTIO builder) |
 | `tools/tts_voicestudio.py` | Local VoiceStudio REST voice-cloning adapter |
 | `config.example.json` | Config template (`sop.py setup` writes `config.json`) |
 | `config.json` | Machine-local config (**gitignored, never commit**) |
 | `state/runs/<run>/` | Per-run script, voiceover, subtitles, render project, evidence, logs |
 | `delivery/<run>/` | Final delivery package |
-| `skills/model-review-agent/SKILL.md` | Compact agent entry point |
+| `skills/openvideomaker/SKILL.md` | Compact agent entry point |
 | `docs/AGENT_GUIDE.zh-CN.md` | Detailed guide (Chinese) |
 | `docs/AGENT_GUIDE.en.md` | This guide |
 | `docs/video-tech-research.md` | Survey of open-source Remotion/video repos |
@@ -69,21 +75,20 @@ CPU-only works but TTS and rendering will be much slower.
 ### 2.3 Network & data sources
 
 - HuggingFace access (model / whisper weights); a proxy may be needed in some regions
-- AIHOT intel API: `https://aihot.news/api/v1/items` (the script sets a UA)
-- free-model-radar benchmark API: `https://fm.ggball.top/api/results` and `/api/trends` (no key)
 - VoiceStudio listens on `127.0.0.1:3900` by default; if it needs a proxy, set `HTTP_PROXY`/`HTTPS_PROXY` for the VoiceStudio process and `NO_PROXY=127.0.0.1,localhost,::1`
+- Model-review preset additionally uses: AIHOT intel API `https://aihot.news/api/v1/items` and free-model-radar `https://fm.ggball.top/api/results` + `/api/trends` (no key)
 
 ### 2.4 Assets & licensing
 
 - **Reference audio**: 10–30s, clean, un-sped-up single speaker (required for voice cloning); only use your own or authorized voice
 - **BGM**: your own track or a royalty-free library (Pixabay / Kenney); verify commercial terms
-- **Optional assets**: anime/character images, screenshots, SFX; code-only motion graphics also work
+- **Optional assets**: character images, screenshots, SFX; code-only motion graphics also work
 - **Fonts**: commercially licensed CJK/Latin fonts
-- **Open-source licenses**: Remotion (free for individuals / orgs ≤3 employees, larger orgs need a Company License), GSAP (free for commercial use but not OSI), video-shotcraft (Apache-2.0), etc. See section 13
+- **Open-source licenses**: Remotion (free for individuals / orgs ≤3 employees, larger orgs need a Company License), GSAP (free for commercial use but not OSI), video-shotcraft (Apache-2.0), etc. See section 14
 
 ### 2.5 Human decisions (the agent must not replace these)
 
-- Topic: pick a model from the candidate list
+- Topic: what the video is about (or which model in the review preset)
 - D1 footage: select shots (when a footage library exists)
 - D2 first shot: review preview and say "approved / change X"
 - D3 BGM: provide a track or confirm no BGM
@@ -152,7 +157,28 @@ Everything should be OK. Key checks: `python`, `ffmpeg`, `faster-whisper`, `Node
 
 ---
 
-## 4. Intel & topic selection
+## 4. Generic topics (any content)
+
+```powershell
+python sop.py init "<topic or title>" --slug <short-slug> [--source <reference-url>]
+```
+
+Creates a run (`trigger.json` + `state.json`, `kind=generic`). **No benchmark required.** Then write `state/runs/<run>/script.txt` (section 6).
+
+Examples:
+
+```powershell
+python sop.py init "Why the sky is blue" --slug sky-blue
+python sop.py init "Product unboxing intro" --slug product-intro
+```
+
+Script, voice, motion graphics, gates, mixing, and delivery are identical for every topic.
+
+---
+
+## 5. Model-review preset (optional)
+
+Use only when reviewing an AI model. Data source: free-model-radar (no key).
 
 ```powershell
 python sop.py intel
@@ -162,17 +188,6 @@ Prints ≤10 candidates (AIHOT news + new HuggingFace models). Show them to the 
 
 ```powershell
 python sop.py new <index>
-```
-
-Creates `state/runs/<run>/trigger.json` (model name, source, publish time, source URL, likes/downloads).
-
-**Rule**: do not expand summaries; do not pick a topic for the user.
-
----
-
-## 5. Real benchmark (no fabrication)
-
-```powershell
 python sop.py benchmark <run>
 # if the name does not match:
 python sop.py radar <keyword>
@@ -180,10 +195,11 @@ python sop.py benchmark <run> --match <substring>
 python sop.py brief <run>
 ```
 
-- Source: `https://fm.ggball.top/api/results` and `/api/trends` (no key)
 - If nothing matches, stop with an error. **Never invent numbers.**
 - `benchmark.json` stores raw evidence under `evidence/`
 - `brief` prints a compact ≤8-line summary for script writing
+
+**Rule**: do not expand summaries; do not pick a topic for the user.
 
 ---
 
@@ -191,10 +207,10 @@ python sop.py brief <run>
 
 The agent writes `state/runs/<run>/script.txt`:
 
-- 40–80s of Chinese (about 180–320 characters); write numbers as Chinese words
-- Use only real data from `brief`: success rate, sample count, ttft, tok/s, latency, update time
-- State clearly: which model, where it came from, how it performed, conclusion
-- Do not invent features, parameters, or rankings
+- Default 40–80s of Chinese (about 180–320 characters); adjust length/language to the user's request
+- Numbers can be written as Chinese words; keep structure clear (topic, points, conclusion)
+- For the model-review preset, use only real data from `brief` (success rate, sample count, ttft, tok/s, latency, update time); never invent features or rankings
+- For generic topics, do not invent facts/data; cite sources
 
 ---
 
@@ -225,7 +241,7 @@ Steps:
 
 ### Subtitle correction
 
-faster-whisper misrecognizes model names and acronyms. Correct the text against `script.txt` while keeping the SRT timings; split long cues proportionally. Aim for 1–2 lines per cue, ≤18 CJK characters per line.
+faster-whisper misrecognizes model names, acronyms, and proper nouns. Correct the text against `script.txt` while keeping the SRT timings; split long cues proportionally. Aim for 1–2 lines per cue, ≤18 CJK characters per line.
 
 ---
 
@@ -256,11 +272,11 @@ Project lives in `state/runs/<run>/talkcraft/remotion/`; inputs: `voiceover.wav`
 
 First-shot suggestions:
 
-- `spotlight-hero-card` / `product-card-progressive-assemble` for the model repo card (model name, ♥0, ⬇0, file list)
+- `spotlight-hero-card` / `product-card-progressive-assemble` for the topic card (title, key points, diagram)
 - `outline-word-fill` / SVG code illustration for technical explanation
 - `circle-match-iris` / light-leak transitions
-- Deep indigo background + teal/violet/magenta/champagne-gold/coral washes, near-white text, bloom lift
-- Optional character images via an `AnimeCutIn` component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
+- Deep indigo background + teal/violet/magenta/champagne-gold/coral washes, near-white text, bloom lift (adapt palette to the topic)
+- Optional character/illustration images via an `AnimeCutIn` component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
 
 Output `talkcraft/first_shot_preview.mp4`, 1920×1080@30, H.264+AAC.
 
@@ -274,13 +290,13 @@ python sop.py approve <run> d2 --preview <absolute preview path> --note "user ap
 
 ### 9.3 Render the full video
 
-Complete the remaining scenes (data visualization, conclusion, transitions, character cut-ins), then:
+Complete the remaining scenes (data visualization, conclusion, transitions, image cut-ins), then:
 
 ```powershell
 python sop.py done <run> d2 --file <talkcraft_output.mp4>
 ```
 
-Produces `state/runs/<run>/talkcraft_output.mp4`, matching the voiceover length (~60s), no BGM.
+Produces `state/runs/<run>/talkcraft_output.mp4`, matching the voiceover length, no BGM.
 
 ---
 
@@ -319,7 +335,7 @@ Outputs `final_montage.mp4` and `timeline.otio`.
 python sop.py deliver <run>
 ```
 
-Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `timeline.otio`, voiceover, subtitles, script, benchmark, trigger, first_shot, and `manifest.json`.
+Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `timeline.otio`, voiceover, subtitles, script, trigger, first_shot, and `manifest.json` (plus `benchmark.json` + `evidence/` for model-review runs).
 
 `deliver` excludes `node_modules`/`.git`/`.venv`/`out`/`dist`/`logs`; if the package is still huge, check for other build artifacts.
 
@@ -334,7 +350,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | D1 footage | User must pick when candidates exist; auto-skip is allowed with no footage library |
 | D2 first shot | Requires a user-approved preview file; otherwise `approve d2` refuses |
 | D3 BGM | Requires a user-confirmed `bgm.mp3`; otherwise `approve d3` refuses |
-| Benchmark | Only real free-model-radar data; stop if missing; never fabricate |
+| Benchmark (model-review preset) | Only real free-model-radar data; stop if missing; never fabricate |
 | Voice | Must clone from the user's reference audio; default voices are forbidden |
 | Publishing | Never call any publish/submit API |
 | Delivery | `deliver` errors out unless all three gates passed |
@@ -361,7 +377,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | `REF_TOO_SHORT` | Reference audio <1KB | Use a 10–30s clean voice clip |
 | Wrong TTS pacing | Reference audio sped up/slowed | Fix with `atempo` on the reference, not `speed` |
 | Wrong English/model names in subtitles | whisper errors | Correct text against `script.txt`, keep timings |
-| `BENCHMARK_NOT_FOUND` | Model not in radar | `radar <keyword>`, retry `--match`; stop if still missing |
+| `BENCHMARK_NOT_FOUND` | Model not in radar (model-review preset) | `radar <keyword>`, retry `--match`; stop if still missing |
 | `GATE_LOCKED` | Gate not approved | Complete D1/D2/D3 approval flow |
 | `FFMPEG_MISSING` | ffmpeg not configured | Run `sop.py setup` and choose ffmpeg |
 | `SETUP_PATH` | Path passed to setup does not exist | Rerun `sop.py setup` with valid paths |
@@ -391,28 +407,28 @@ Commercial notes: Remotion itself uses the Remotion License (orgs with >3 employ
 ## 15. Copy-paste starter prompt for any agent
 
 ```text
-You are working in the StarCof-openvideomaker repository, running "Model Review Fast-Response v2.1".
+You are working in the StarCof-openvideomaker repository, running the StarCof OpenVideoMaker pipeline (v2.1) for any topic.
 Read docs/AGENT_GUIDE.en.md first and follow its workflow and gates strictly.
 
 Hard rules:
 - Use only sop.py for operations; redirect long command output to logs and read only the last 10 lines or the first ERR line.
 - If not configured yet, run sop.py setup so the user can choose paths; when a dependency is missing, print the hint and download URL.
-- Benchmark only with real free-model-radar data; stop if missing; never fabricate.
+- For a generic topic use sop.py init "<topic>"; only for AI model reviews use the intel/benchmark preset, and benchmark only with real free-model-radar data (stop if missing, never fabricate).
 - D1/D2/D3 require user confirmation and must not be skipped; never call publish/submit APIs.
 - Voice must be cloned from config.json's voice_ref_wav; default voices are forbidden.
 - Offload rendering/full re-renders to a render subagent and take ≤3 lines back.
 
-Task for this run: <fill in: intel & topic / continue a run / voice only / deliver only ...>
+Task for this run: <fill in: topic/content / continue a run / voice only / deliver only ...>
 ```
 
 ---
 
 ## 16. Pre-delivery checklist
 
-- [ ] `trigger.json` has model source, publish time, URL
-- [ ] `benchmark.json` has real data + evidence, no fabrication
-- [ ] `script.txt` numbers match benchmark
-- [ ] `voiceover.wav` uses the user's reference audio, 40–80s
+- [ ] `trigger.json` has topic/model source, creation time, URL (if any)
+- [ ] Model-review preset: `benchmark.json` has real data + evidence, no fabrication
+- [ ] `script.txt` matches facts / benchmark numbers
+- [ ] `voiceover.wav` uses the user's reference audio, length as requested (default 40–80s)
 - [ ] `subtitles.srt` text corrected, timings aligned
 - [ ] D1 approved or legitimately skipped
 - [ ] D2 first shot has a user approval record (`first_shot.json`)
