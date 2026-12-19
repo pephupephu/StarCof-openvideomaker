@@ -1,6 +1,7 @@
 {
   "python": "",
   "ffmpeg": "",
+  "yt_dlp": "",
   "voice_ref_wav": "",
   "tts_cmd": [],
   "subtitle_model": "small",

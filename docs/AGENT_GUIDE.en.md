@@ -1,6 +1,6 @@
 # StarCof OpenVideoMaker · Agent Guide (English)
 
-Version: v2.1 (2026-12-19)
+Version: v2.2 (2026-12-19)
 Audience: any coding agent that can read/write files and run commands (OpenCode, Claude Code, Codex, etc.).
 Goal: turn **any topic** (explainers, product intros, news breakdowns, tutorials, model reviews, ...) into an editable ~60s cloned-voice video package — reproducible, no auto-publishing.
 
@@ -12,14 +12,16 @@ Goal: turn **any topic** (explainers, product intros, news breakdowns, tutorials
 
 **Generic (any topic)**
 ```
-sop.py setup (choose paths) → doctor → sop.py init "<topic>" → write script
-→ voice (cloned TTS + subtitles) → D1 footage gate → D2 first-shot approval
-→ render full video → D3 BGM approval → montage (mix + OTIO) → deliver
+sop.py setup (choose paths) → doctor → sop.py init "<topic>"
+→ (1) think deeply + write script → user approves script (S1)
+→ (2) gather assets (screenshots / yt-dlp / user uploads) → sop.py assets → user approves assets (A1)
+→ (3) design + cloned voice & subtitles → D1 footage gate → D2 first-shot approval → render full video
+→ D3 BGM approval → montage (mix + OTIO) → deliver
 ```
 
 **Model-review preset (optional, real benchmark data)**
 ```
-intel → user picks a model → new → benchmark (real data) → brief → same steps as above
+intel → user picks a model → new → benchmark (real data) → brief → script + S1 → assets + A1 → same as above
 ```
 
 ---
@@ -28,13 +30,14 @@ intel → user picks a model → new → benchmark (real data) → brief → sam
 
 | Path | Purpose |
 |---|---|
-| `sop.py` | Orchestrator: setup / doctor / init / intel / new / radar / benchmark / brief / voice / lensflow / approve / bgm / done / montage / deliver / status |
+| `sop.py` | Orchestrator: setup / doctor / init / intel / new / radar / benchmark / brief / assets / fetch / voice / lensflow / approve / bgm / done / montage / deliver / status |
 | `subtitle.py` | faster-whisper SRT generator (called by `sop.py voice`) |
-| `selftest.py` | Offline self-test (generic run, gates, approval records, packaging, OTIO builder) |
+| `selftest.py` | Offline self-test (S1/A1/D1/D2/D3 gates, approval records, packaging, OTIO builder) |
 | `tools/tts_voicestudio.py` | Local VoiceStudio REST voice-cloning adapter |
 | `config.example.json` | Config template (`sop.py setup` writes `config.json`) |
 | `config.json` | Machine-local config (**gitignored, never commit**) |
-| `state/runs/<run>/` | Per-run script, voiceover, subtitles, render project, evidence, logs |
+| `state/runs/<run>/` | Per-run script, assets, voiceover, subtitles, render project, evidence, logs |
+| `state/runs/<run>/assets/` | Assets: `inbox/` (user uploads), `screenshots/`, `downloads/` (yt-dlp), `sources.json` (source/license/scene) |
 | `delivery/<run>/` | Final delivery package |
 | `skills/openvideomaker/SKILL.md` | Compact agent entry point |
 | `docs/AGENT_GUIDE.zh-CN.md` | Detailed guide (Chinese) |
@@ -64,6 +67,7 @@ CPU-only works but TTS and rendering will be much slower.
 | Python 3.12 | Run `sop.py`, TTS adapter (stdlib only) | https://www.python.org/downloads/ |
 | Python 3.10+ env + faster-whisper | Subtitles | `python -m pip install faster-whisper` (see `requirements.txt`) |
 | ffmpeg / ffprobe | Duration probing, audio mixing, frame extraction | https://ffmpeg.org/download.html |
+| yt-dlp (optional) | Download video/audio assets into `assets/downloads/` | https://github.com/yt-dlp/yt-dlp |
 | Node.js 20+ / npm | Remotion project dependencies | https://nodejs.org/ |
 | VoiceStudio (OmniVoice Studio) | Local cloned TTS at `http://127.0.0.1:3900` | https://github.com/debpalash/VoiceStudio |
 | video-talkcraft | Motion-design skill for the agent (optional, strongly recommended) | https://github.com/Vincentwei1021/video-talkcraft |
@@ -76,19 +80,23 @@ CPU-only works but TTS and rendering will be much slower.
 
 - HuggingFace access (model / whisper weights); a proxy may be needed in some regions
 - VoiceStudio listens on `127.0.0.1:3900` by default; if it needs a proxy, set `HTTP_PROXY`/`HTTPS_PROXY` for the VoiceStudio process and `NO_PROXY=127.0.0.1,localhost,::1`
+- yt-dlp also respects `HTTP_PROXY`/`HTTPS_PROXY`
 - Model-review preset additionally uses: AIHOT intel API `https://aihot.news/api/v1/items` and free-model-radar `https://fm.ggball.top/api/results` + `/api/trends` (no key)
 
 ### 2.4 Assets & licensing
 
 - **Reference audio**: 10–30s, clean, un-sped-up single speaker (required for voice cloning); only use your own or authorized voice
 - **BGM**: your own track or a royalty-free library (Pixabay / Kenney); verify commercial terms
-- **Optional assets**: character images, screenshots, SFX; code-only motion graphics also work
+- **Visual assets**: web screenshots, public video clips (yt-dlp), user-uploaded images/videos/audio; **record source URL and license**; only use assets you may quote or are authorized to use
+- **Optional assets**: character images, presenter PIP video, screenshots, SFX; code-only motion graphics also work
 - **Fonts**: commercially licensed CJK/Latin fonts
-- **Open-source licenses**: Remotion (free for individuals / orgs ≤3 employees, larger orgs need a Company License), GSAP (free for commercial use but not OSI), video-shotcraft (Apache-2.0), etc. See section 14
+- **Open-source licenses**: Remotion (free for individuals / orgs ≤3 employees, larger orgs need a Company License), GSAP (free for commercial use but not OSI), video-shotcraft (Apache-2.0), etc. See section 15
 
 ### 2.5 Human decisions (the agent must not replace these)
 
 - Topic: what the video is about (or which model in the review preset)
+- **S1 script**: the full script must be approved by the user before voice synthesis
+- **A1 assets**: the asset manifest must be approved by the user before design/rendering; the user may add uploads
 - D1 footage: select shots (when a footage library exists)
 - D2 first shot: review preview and say "approved / change X"
 - D3 BGM: provide a track or confirm no BGM
@@ -116,7 +124,8 @@ It asks for (press Enter to accept defaults):
 1. **Python** (the interpreter with faster-whisper) → missing: https://www.python.org/downloads/
 2. **ffmpeg executable** → missing: https://ffmpeg.org/download.html
 3. **Reference audio** (10–30s clean voice) → missing: record or prepare a wav/mp3
-4. **video-talkcraft skill directory** (optional) → missing: https://github.com/Vincentwei1021/video-talkcraft
+4. **yt-dlp executable** (optional) → missing: https://github.com/yt-dlp/yt-dlp
+5. **video-talkcraft skill directory** (optional) → missing: https://github.com/Vincentwei1021/video-talkcraft
 
 If a path is missing, the wizard prints the download link and lets you re-enter or confirm anyway.
 
@@ -124,10 +133,10 @@ Non-interactive:
 
 ```powershell
 python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO> `
-  --talkcraft-skill <TALK_CRAFT_DIR>
+  --yt-dlp <YTDLP_EXE> --talkcraft-skill <TALK_CRAFT_DIR>
 ```
 
-This writes `config.json` (`python`, `ffmpeg`, `voice_ref_wav`, `tts_cmd`, `talkcraft_skill`, ...). **Never commit `config.json`.**
+This writes `config.json` (`python`, `ffmpeg`, `yt_dlp`, `voice_ref_wav`, `tts_cmd`, `talkcraft_skill`, ...). **Never commit `config.json`.**
 
 ### 3.3 Subtitle dependency
 
@@ -153,7 +162,7 @@ Invoke-WebRequest http://127.0.0.1:3900/health
 python sop.py doctor
 ```
 
-Everything should be OK. Key checks: `python`, `ffmpeg`, `faster-whisper`, `Node.js`, `VoiceStudio backend`, `voice_ref_wav`, `tts_cmd`, `video-talkcraft` (optional), `footage_root` (INFO: D1 auto-skips if unset).
+Everything should be OK. Key checks: `python`, `ffmpeg`, `faster-whisper`, `yt-dlp` (optional), `Node.js`, `VoiceStudio backend`, `voice_ref_wav`, `tts_cmd`, `video-talkcraft` (optional), `footage_root` (INFO: D1 auto-skips if unset).
 
 ---
 
@@ -163,7 +172,7 @@ Everything should be OK. Key checks: `python`, `ffmpeg`, `faster-whisper`, `Node
 python sop.py init "<topic or title>" --slug <short-slug> [--source <reference-url>]
 ```
 
-Creates a run (`trigger.json` + `state.json`, `kind=generic`). **No benchmark required.** Then write `state/runs/<run>/script.txt` (section 6).
+Creates a run (`trigger.json` + `state.json`, `kind=generic`, gates `s1/a1/d1/d2/d3` all pending). **No benchmark required.**
 
 Examples:
 
@@ -172,7 +181,7 @@ python sop.py init "Why the sky is blue" --slug sky-blue
 python sop.py init "Product unboxing intro" --slug product-intro
 ```
 
-Script, voice, motion graphics, gates, mixing, and delivery are identical for every topic.
+Then follow: script → S1 → assets/A1 → voice → D1 → D2 → full video → D3 → montage → deliver.
 
 ---
 
@@ -199,22 +208,89 @@ python sop.py brief <run>
 - `benchmark.json` stores raw evidence under `evidence/`
 - `brief` prints a compact ≤8-line summary for script writing
 
-**Rule**: do not expand summaries; do not pick a topic for the user.
+**Rule**: do not expand summaries; do not pick a topic for the user. After `benchmark`, the run still goes through S1 script approval and A1 asset approval.
 
 ---
 
-## 6. Script
+## 6. Script (think first, then sound human)
 
-The agent writes `state/runs/<run>/script.txt`:
+### 6.1 Think before writing
 
-- Default 40–80s of Chinese (about 180–320 characters); adjust length/language to the user's request
-- Numbers can be written as Chinese words; keep structure clear (topic, points, conclusion)
-- For the model-review preset, use only real data from `brief` (success rate, sample count, ttft, tok/s, latency, update time); never invent features or rankings
-- For generic topics, do not invent facts/data; cite sources
+1. **What does the user actually want**: who watches, what one sentence should they remember, what feeling (curiosity, surprise, humor, resonance)?
+2. **Structure**: a 3-second hook → 3–5 sections with ups and downs → one repeatable conclusion.
+3. **How visuals will support it**: which lines need a chart/card/animation and which need external assets — plan this while writing so asset gathering has a brief.
+
+You may write `state/runs/<run>/outline.md` (title, audience, key message, sections, planned visuals/assets) before `script.txt`.
+
+### 6.2 How to avoid "machine reading"
+
+- **Write for the mouth, not a paper**: short sentences, spoken transitions, easy to read aloud; read it back and fix anything awkward.
+- **Hook in the first 3 seconds**: a concrete scene, a counter-intuitive question, or a number — not "Hello everyone, today let's talk about...".
+- **Specific beats vague**: avoid buzzwords ("empower", "leverage", "deeply integrate", "in summary"); use concrete people, events, dates, numbers, comparisons.
+- **Rhythm**: follow a long sentence with a short one; a new point or turn every 10–15 seconds; use "but here's the thing", "so what happened", "in other words".
+- **Readable numbers**: write numbers the way a person says them; avoid details you cannot verify.
+- **End with a hook**: an opinion, a question, or a look ahead — not "that's all, thanks for watching".
+- Default 40–80s of Chinese (about 180–320 characters); adjust length/language to the user's request.
+- **Model-review preset**: use only real data from `brief` (success rate, sample count, ttft, tok/s, latency, update time); never invent features or rankings.
+- **Generic topics**: do not invent facts/data; cite sources.
+
+### 6.3 S1 script approval (enforced in code)
+
+1. Paste the complete script to the user (not a summary) and ask them to confirm content and wording.
+2. After explicit approval:
+   ```powershell
+   python sop.py approve <run> s1 --note "user approved script"
+   ```
+3. This writes `script_review.json` (with the script SHA-256). **If `script.txt` is edited after approval**, `sop.py voice` fails with `SCRIPT_CHANGED`; ask the user again and re-run `approve s1`.
 
 ---
 
-## 7. Cloned voice + subtitles
+## 7. Asset gathering & A1 approval (enforced in code)
+
+Only start gathering assets after the script is approved, so you download what the script actually needs.
+
+### 7.1 Three sources
+
+| Source | Where | How |
+|---|---|---|
+| Web screenshots / diagrams | `state/runs/<run>/assets/screenshots/` | Agent uses browser/screenshot tools or code; use semantic filenames (e.g. `2023-chatgpt-launch.png`) |
+| Online video/audio (yt-dlp) | `state/runs/<run>/assets/downloads/` | `python sop.py fetch <run> <url> [--audio-only] [--max-height 1080] [--name <template>]`; or run `yt-dlp` manually |
+| User-uploaded images/videos/audio | `state/runs/<run>/assets/inbox/` | Tell the user to drop files into this folder (or send paths and the agent copies them) |
+
+### 7.2 Record sources and scene mapping
+
+Register in `state/runs/<run>/assets/sources.json` (keys are paths relative to the run dir or filenames):
+
+```json
+{
+  "assets/inbox/avatar-loop.mp4": {"source": "user-provided", "license": "owner-authorized", "scene": "bottom-right PIP presenter loop"},
+  "assets/screenshots/2023-chatgpt.png": {"source": "OpenAI website screenshot", "url": "https://openai.com/...", "license": "quotation/commentary", "scene": "opening"}
+}
+```
+
+### 7.3 Build the manifest and get user approval
+
+```powershell
+python sop.py assets <run>
+```
+
+Scans images/videos/audio under `assets/`, writes `assets.json` (path, kind, bytes, duration, source) and prints ≤12 lines. Show the list (which assets, which scene) to the user for confirmation; the user may add or replace assets.
+
+After the user confirms:
+
+```powershell
+python sop.py approve <run> a1 --note "user approved assets"
+```
+
+- Writes `asset_review.json` (with the `assets.json` SHA-256)
+- If assets change and `sop.py assets` is rerun, A1 resets to `pending` and must be re-approved
+- Code-only motion graphics with no external assets: still run `sop.py assets <run>` (empty manifest) and confirm `approve a1 --note "code-only motion graphics, no external assets"`
+
+**Licensing red line**: only use authorized, quotable, or user-provided assets; record sources in `sources.json`; never cut copyright-unknown videos/music into the final video.
+
+---
+
+## 8. Cloned voice + subtitles
 
 ```powershell
 python sop.py voice <run>
@@ -222,8 +298,9 @@ python sop.py voice <run>
 
 Steps:
 
-1. `tools/tts_voicestudio.py` creates/reuses a clone profile from the reference audio and calls `/v1/audio/speech` to produce `voiceover.wav`
-2. `subtitle.py` runs faster-whisper to produce `subtitles.srt`
+1. Verifies S1 is approved and `script.txt` has not changed
+2. `tools/tts_voicestudio.py` creates/reuses a clone profile from the reference audio and calls `/v1/audio/speech` to produce `voiceover.wav`
+3. `subtitle.py` runs faster-whisper to produce `subtitles.srt`
 
 ### Reference audio & pacing (pitfalls)
 
@@ -245,7 +322,7 @@ faster-whisper misrecognizes model names, acronyms, and proper nouns. Correct th
 
 ---
 
-## 8. D1 footage gate
+## 9. D1 footage gate
 
 ```powershell
 python sop.py lensflow <run>
@@ -259,16 +336,16 @@ python sop.py lensflow <run>
 
 ---
 
-## 9. D2 first shot → full video
+## 10. D2 first shot → full video
 
-### 9.1 Build the first-shot preview
+### 10.1 Build the first-shot preview
 
 Hand off to a render subagent; read both skills:
 
 - `video-talkcraft` `SKILL.md` (path shown by `sop.py doctor`)
 - `video-shotcraft` `SKILL.md` (https://github.com/Vincentwei1021/video-shotcraft , 124 shot cards + demos)
 
-Project lives in `state/runs/<run>/talkcraft/remotion/`; inputs: `voiceover.wav`, `script.txt`, corrected `subtitles.srt`.
+Project lives in `state/runs/<run>/talkcraft/remotion/`; inputs: `voiceover.wav`, `script.txt`, corrected `subtitles.srt`, approved assets in `assets/`.
 
 First-shot suggestions:
 
@@ -276,11 +353,12 @@ First-shot suggestions:
 - `outline-word-fill` / SVG code illustration for technical explanation
 - `circle-match-iris` / light-leak transitions
 - Deep indigo background + teal/violet/magenta/champagne-gold/coral washes, near-white text, bloom lift (adapt palette to the topic)
-- Optional character/illustration images via an `AnimeCutIn` component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
+- User-provided images/illustrations via an `AnimeCutIn`-style component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
+- **Picture-in-picture (PIP) presenter**: when the user provides a looping character video, use Remotion `<OffthreadVideo muted loop>` at the bottom-right, rounded/circular mask + thin stroke, ~300–360px wide at 1080p, clear of subtitles and key data; it loops continuously like a presenter talking
 
 Output `talkcraft/first_shot_preview.mp4`, 1920×1080@30, H.264+AAC.
 
-### 9.2 User approval (mandatory)
+### 10.2 User approval (mandatory)
 
 After the user explicitly approves:
 
@@ -288,9 +366,9 @@ After the user explicitly approves:
 python sop.py approve <run> d2 --preview <absolute preview path> --note "user approved"
 ```
 
-### 9.3 Render the full video
+### 10.3 Render the full video
 
-Complete the remaining scenes (data visualization, conclusion, transitions, image cut-ins), then:
+Complete the remaining scenes (data visualization, conclusion, transitions, image cut-ins, PIP), then:
 
 ```powershell
 python sop.py done <run> d2 --file <talkcraft_output.mp4>
@@ -300,9 +378,9 @@ Produces `state/runs/<run>/talkcraft_output.mp4`, matching the voiceover length,
 
 ---
 
-## 10. D3 BGM → mix → deliver
+## 11. D3 BGM → mix → deliver
 
-### 10.1 Import BGM and approve
+### 11.1 Import BGM and approve
 
 ```powershell
 python sop.py bgm <run> <bgm-path>
@@ -310,7 +388,7 @@ python sop.py bgm <run> <bgm-path>
 python sop.py approve <run> d3 --note "user-selected BGM"
 ```
 
-### 10.2 Mix + OTIO
+### 11.2 Mix + OTIO
 
 ```powershell
 python sop.py montage <run>
@@ -329,13 +407,13 @@ Outputs `final_montage.mp4` and `timeline.otio`.
 
 > Note: `AI-Montage-Agent` is a **trailer highlight** tool; on a 60s video it only produces a 2–3s highlight and is not suitable for full-length mixing. `sop.py montage` now mixes directly with ffmpeg and no longer depends on it.
 
-### 10.3 Deliver
+### 11.3 Deliver
 
 ```powershell
 python sop.py deliver <run>
 ```
 
-Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `timeline.otio`, voiceover, subtitles, script, trigger, first_shot, and `manifest.json` (plus `benchmark.json` + `evidence/` for model-review runs).
+Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `timeline.otio`, voiceover, subtitles, script, trigger, first_shot, `assets.json`, `script_review.json`, `asset_review.json`, `assets/`, and `manifest.json` (plus `benchmark.json` + `evidence/` for model-review runs).
 
 `deliver` excludes `node_modules`/`.git`/`.venv`/`out`/`dist`/`logs`; if the package is still huge, check for other build artifacts.
 
@@ -343,21 +421,24 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 
 ---
 
-## 11. Gates and hard rules
+## 12. Gates and hard rules
 
 | Gate | Rule |
 |---|---|
+| **S1 script** | `script.txt` must be approved by the user; `approve s1 --note` records approval + SHA-256; editing the script makes `voice` fail with `SCRIPT_CHANGED` until re-approved |
+| **A1 assets** | Run `sop.py assets` and get user approval (`approve a1 --note`); changing assets resets A1 to pending; code-only videos still confirm an empty manifest |
 | D1 footage | User must pick when candidates exist; auto-skip is allowed with no footage library |
-| D2 first shot | Requires a user-approved preview file; otherwise `approve d2` refuses |
+| D2 first shot | Requires a user-approved preview file; also requires S1/A1 approved and script/assets unchanged |
 | D3 BGM | Requires a user-confirmed `bgm.mp3`; otherwise `approve d3` refuses |
 | Benchmark (model-review preset) | Only real free-model-radar data; stop if missing; never fabricate |
 | Voice | Must clone from the user's reference audio; default voices are forbidden |
+| Asset licensing | Only authorized/quotable/user-provided assets; record sources in `assets/sources.json` |
 | Publishing | Never call any publish/submit API |
-| Delivery | `deliver` errors out unless all three gates passed |
+| Delivery | `deliver` errors out unless all gates passed |
 
 ---
 
-## 12. Token discipline
+## 13. Token discipline
 
 1. Redirect long command output to logs: `command *> .logs\xxx.log`; only read the last 10 lines or the first `ERR` line.
 2. Never `read` generated `.mp4/.png`; use `ffprobe` for duration/resolution and `Get-Item` for size.
@@ -367,7 +448,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 
 ---
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -377,8 +458,15 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | `REF_TOO_SHORT` | Reference audio <1KB | Use a 10–30s clean voice clip |
 | Wrong TTS pacing | Reference audio sped up/slowed | Fix with `atempo` on the reference, not `speed` |
 | Wrong English/model names in subtitles | whisper errors | Correct text against `script.txt`, keep timings |
+| `NO_SCRIPT` | `script.txt` not written yet | Write the full script first |
+| `GATE_LOCKED` | S1/A1/D1/D2/D3 not approved | Follow `sop.py status <run>` next steps |
+| `NEED_CONFIRMATION` | `approve s1/a1` without `--note` | Add `--note "user approved ..."` |
+| `SCRIPT_CHANGED` | Script edited after S1 approval | Re-confirm with user → `sop.py approve <run> s1 --note "..."` |
+| `NEED_ASSETS` | Asset manifest not built | Run `sop.py assets <run>` |
+| `ASSETS_CHANGED` | Assets changed after A1 approval | Re-run `sop.py assets <run>` → user confirms → `approve a1` |
+| `YTDLP_MISSING` | yt-dlp not installed | Install https://github.com/yt-dlp/yt-dlp then `sop.py setup` |
+| `YTDLP_FAILED` | Download failed (network/URL/licensing) | Check `runs/<run>/logs/ytdlp.log`; change source or ask user to upload |
 | `BENCHMARK_NOT_FOUND` | Model not in radar (model-review preset) | `radar <keyword>`, retry `--match`; stop if still missing |
-| `GATE_LOCKED` | Gate not approved | Complete D1/D2/D3 approval flow |
 | `FFMPEG_MISSING` | ffmpeg not configured | Run `sop.py setup` and choose ffmpeg |
 | `SETUP_PATH` | Path passed to setup does not exist | Rerun `sop.py setup` with valid paths |
 | Delivery package too large | node_modules included | `deliver` excludes it; check for new artifact dirs |
@@ -386,7 +474,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 
 ---
 
-## 14. Open-source repos & licenses
+## 15. Open-source repos & licenses
 
 | Repo | Purpose | License |
 |---|---|---|
@@ -398,22 +486,25 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | GSAP SplitText | Per-character titles/captions | GSAP Standard License (free commercial, non-OSI) |
 | anime.js / Motion | MIT alternatives to GSAP | MIT |
 | Kenney / Pixabay | Royalty-free SFX/BGM | CC0 / Pixabay License |
+| `yt-dlp/yt-dlp` | Download online video/audio assets | Unlicense |
 | `zhangzhanglaila/AI-Montage-Agent` | Trailer highlight cutting (optional) | See repo LICENSE |
 
 Commercial notes: Remotion itself uses the Remotion License (orgs with >3 employees need a Company License); Freesound API is free for non-commercial use only; check LUT/font/asset licenses individually.
 
 ---
 
-## 15. Copy-paste starter prompt for any agent
+## 16. Copy-paste starter prompt for any agent
 
 ```text
-You are working in the StarCof-openvideomaker repository, running the StarCof OpenVideoMaker pipeline (v2.1) for any topic.
+You are working in the StarCof-openvideomaker repository, running the StarCof OpenVideoMaker pipeline (v2.2) for any topic.
 Read docs/AGENT_GUIDE.en.md first and follow its workflow and gates strictly.
 
 Hard rules:
 - Use only sop.py for operations; redirect long command output to logs and read only the last 10 lines or the first ERR line.
 - If not configured yet, run sop.py setup so the user can choose paths; when a dependency is missing, print the hint and download URL.
 - For a generic topic use sop.py init "<topic>"; only for AI model reviews use the intel/benchmark preset, and benchmark only with real free-model-radar data (stop if missing, never fabricate).
+- Think deeply about what the user wants, then write a natural spoken script (not machine-read prose); show the full script to the user, then sop.py approve <run> s1 --note "user approved script".
+- Only after script approval gather assets: screenshots / yt-dlp (sop.py fetch) / ask the user to upload to assets/inbox/; run sop.py assets <run> and get user approval → sop.py approve <run> a1 --note "user approved assets".
 - D1/D2/D3 require user confirmation and must not be skipped; never call publish/submit APIs.
 - Voice must be cloned from config.json's voice_ref_wav; default voices are forbidden.
 - Offload rendering/full re-renders to a render subagent and take ≤3 lines back.
@@ -423,11 +514,12 @@ Task for this run: <fill in: topic/content / continue a run / voice only / deliv
 
 ---
 
-## 16. Pre-delivery checklist
+## 17. Pre-delivery checklist
 
 - [ ] `trigger.json` has topic/model source, creation time, URL (if any)
 - [ ] Model-review preset: `benchmark.json` has real data + evidence, no fabrication
-- [ ] `script.txt` matches facts / benchmark numbers
+- [ ] `script.txt` is natural spoken language, matches facts / benchmark numbers, approved by user (`script_review.json`)
+- [ ] `assets/` has source records (`sources.json`), manifest approved by user (`asset_review.json`)
 - [ ] `voiceover.wav` uses the user's reference audio, length as requested (default 40–80s)
 - [ ] `subtitles.srt` text corrected, timings aligned
 - [ ] D1 approved or legitimately skipped

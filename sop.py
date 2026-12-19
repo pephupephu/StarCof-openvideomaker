@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""StarCof OpenVideoMaker v2.1 — 任意主题视频流水线编排器（省 token）。
+"""StarCof OpenVideoMaker v2.2 — 任意主题视频流水线编排器（省 token）。
 
-通用流程：init 主题 → 写口播稿 → 克隆配音+字幕 → D1/D2/D3 人工门禁 → 混音 → 交付。
+通用流程：init 主题 → 写口播稿 → S1 用户确认台词 → 搜集素材（截图/yt-dlp/用户上传）
+→ A1 用户确认素材 → 克隆配音+字幕 → D1 素材门禁 → D2 首镜确认 → 渲全片 → D3 BGM 确认 → 混音 → 交付。
 模型测评预设（可选）：intel → new → benchmark（真实数据）→ brief → 其余流程相同。
 脚本负责确定性工作（抓取/解析/门禁/混音/打包/日志落盘），
-Agent 只负责：选题、写稿、向用户确认 D1/D2/D3、转交重活给渲染子代理。
+Agent 只负责：深度思考选题、写自然口播稿、搜集素材、向用户确认 S1/A1/D1/D2/D3、转交重活给渲染子代理。
 stdout 输出有上限（每条截断 + 最多 24 行），重输出全部进 runs/<id>/logs/。
 """
 import argparse
 import datetime as dt
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -41,6 +43,7 @@ RADAR = "https://fm.ggball.top"
 DEFAULTS = {
     "python": "",
     "ffmpeg": "",
+    "yt_dlp": "",
     "voice_ref_wav": "",
     "tts_cmd": [],
     "subtitle_model": "small",
@@ -53,9 +56,20 @@ DEFAULTS = {
 }
 
 REQUIRED_DELIVERY = [
-    "trigger.json", "script.txt", "voiceover.wav", "subtitles.srt",
-    "selected_shots.json", "talkcraft_output.mp4", "bgm.mp3", "final_montage.mp4", "timeline.otio",
+    "trigger.json", "script.txt", "script_review.json", "assets.json", "asset_review.json",
+    "voiceover.wav", "subtitles.srt", "selected_shots.json",
+    "talkcraft_output.mp4", "bgm.mp3", "final_montage.mp4", "timeline.otio",
 ]
+
+ASSET_KINDS = {
+    **dict.fromkeys((".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg"), "image"),
+    **dict.fromkeys((".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"), "video"),
+    **dict.fromkeys((".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac"), "audio"),
+}
+
+
+def _sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 # ---------- 基础工具 ----------
@@ -223,7 +237,13 @@ def next_step(st):
     if st.get("kind") == "model-review" and not (rd / "benchmark.json").exists():
         return f"sop.py benchmark {rid}"
     if not (rd / "script.txt").exists():
-        return f"write {rd / 'script.txt'} then: sop.py voice {rid}"
+        return f"write {rd / 'script.txt'} → 用户确认台词 → sop.py approve {rid} s1 --note \"用户确认台词\""
+    if g.get("s1") != "approved":
+        return f"给用户确认口播稿 → sop.py approve {rid} s1 --note \"用户确认台词\""
+    if g.get("a1") != "approved":
+        if not (rd / "assets.json").exists():
+            return f"搜集素材(截图/yt-dlp/用户上传 assets/inbox) → sop.py assets {rid} → 用户确认 → sop.py approve {rid} a1 --note \"用户确认素材\""
+        return f"给用户确认素材清单 → sop.py approve {rid} a1 --note \"用户确认素材\""
     if not (rd / "voiceover.wav").exists() or not (rd / "subtitles.srt").exists():
         return f"sop.py voice {rid}"
     if g.get("d1") == "pending":
@@ -256,6 +276,7 @@ def num(x, digits=0, unit=""):
 SETUP_LINKS = {
     "python": "https://www.python.org/downloads/",
     "ffmpeg": "https://ffmpeg.org/download.html",
+    "ytdlp": "https://github.com/yt-dlp/yt-dlp",
     "voicestudio": "https://github.com/debpalash/VoiceStudio",
     "shotcraft": "https://github.com/Vincentwei1021/video-shotcraft",
     "talkcraft": "https://github.com/Vincentwei1021/video-talkcraft",
@@ -306,6 +327,8 @@ def cmd_setup(a):
     ff = _ask_path("ffmpeg 可执行文件", ff_default, True, SETUP_LINKS["ffmpeg"], ni)
     ref = _ask_path("参考音频（10–30 秒干净人声）", a.ref or cfg.get("voice_ref_wav") or "", True,
                     "录制一段本人授权的声音，或使用已有 wav/mp3", ni)
+    yt_default = a.yt_dlp or cfg.get("yt_dlp") or shutil.which("yt-dlp") or shutil.which("yt-dlp.exe") or ""
+    yt = _ask_path("yt-dlp 可执行文件（可选，下载视频素材用）", yt_default, False, SETUP_LINKS["ytdlp"], ni)
     skill_default = a.talkcraft_skill or cfg.get("talkcraft_skill") or str(Path.home() / ".config" / "opencode" / "skills" / "video-talkcraft")
     skill = _ask_path("video-talkcraft skill 目录（可选）", skill_default, False, SETUP_LINKS["talkcraft"], ni)
 
@@ -316,6 +339,7 @@ def cmd_setup(a):
     cfg.update({
         "python": py,
         "ffmpeg": ff,
+        "yt_dlp": yt,
         "voice_ref_wav": ref,
         "tts_cmd": [tts_py, str(ROOT / "tools" / "tts_voicestudio.py"), "--ref", "{ref}", "--script", "{script}", "--out", "{out}"],
         "talkcraft_skill": skill,
@@ -349,6 +373,9 @@ def cmd_doctor(_a):
          "运行 sop.py setup 选择 ffmpeg；下载 https://ffmpeg.org/download.html")
     mark(bool(py) and (Path(py).exists() or bool(shutil.which(py))) and has_mods(["faster_whisper"]), "faster-whisper 字幕 (cfg.python)",
          f"用 {py or 'python'} -m pip install faster-whisper")
+    yt = cfg.get("yt_dlp") or shutil.which("yt-dlp") or shutil.which("yt-dlp.exe") or ""
+    mark(bool(yt) and (Path(yt).exists() or bool(shutil.which(yt))), f"yt-dlp 素材下载（可选）: {yt or '(未安装)'}",
+         "下载 https://github.com/yt-dlp/yt-dlp（或 pip install yt-dlp）")
     mark(bool(shutil.which("node")), "Node.js（Remotion 渲染需要）", "下载 https://nodejs.org/")
     vs_ok = False
     try:
@@ -382,15 +409,16 @@ def cmd_init(a):
     rd = run_dir(rid)
     (rd / "logs").mkdir(parents=True, exist_ok=True)
     wj(rd / "trigger.json", {
-        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.1",
+        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.2",
         "kind": "generic", "title": title, "sourceUrl": a.source or "",
     })
     save_state({
         "runId": rid, "createdAt": now(), "kind": "generic", "title": title,
-        "gates": {"d1": "pending", "d2": "pending", "d3": "pending"},
+        "gates": {"s1": "pending", "a1": "pending", "d1": "pending", "d2": "pending", "d3": "pending"},
         "artifacts": {}, "delivered": False,
     })
-    say([f"run {rid}", f"topic {title}", f"next: write {rd / 'script.txt'} then: sop.py voice {rid}"])
+    say([f"run {rid}", f"topic {title}",
+         f"next: write {rd / 'script.txt'} → 给用户确认台词 → sop.py approve {rid} s1 --note \"用户确认台词\""])
 
 
 # ---------- 情报 ----------
@@ -504,12 +532,12 @@ def cmd_new(a):
     rd = run_dir(rid)
     (rd / "logs").mkdir(parents=True, exist_ok=True)
     wj(rd / "trigger.json", {
-        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.1",
+        "runId": rid, "createdAt": now(), "sop": "StarCof OpenVideoMaker v2.2",
         "kind": "model-review", "model": c, "intelGeneratedAt": data.get("generatedAt"),
     })
     save_state({
         "runId": rid, "createdAt": now(), "kind": "model-review", "model": c["name"],
-        "gates": {"d1": "pending", "d2": "pending", "d3": "pending"},
+        "gates": {"s1": "pending", "a1": "pending", "d1": "pending", "d2": "pending", "d3": "pending"},
         "artifacts": {}, "delivered": False,
     })
     say([f"run {rid}", f"model {c['name']} ({c['source']}, {c.get('publishedAt', '')})", f"next: sop.py benchmark {rid}"])
@@ -621,7 +649,7 @@ def cmd_brief(a):
         out.append("RECENT " + " ".join(f"{str(x.get('status'))[:4]}@{str(x.get('checkedAt', ''))[5:16]}" for x in rs[:5]))
     if len(b["matches"]) > 1:
         out.append(f"NOTE {len(b['matches'])} matches, brief 只展示第1个 ({mm['providerId']}/{mm['modelId']})")
-    out.append(f"NEXT write {rd / 'script.txt'} (口播稿 40–80秒·中文·数字写汉字·只用以上真实数据·不编造) then: sop.py voice {rid}")
+    out.append(f"NEXT write {rd / 'script.txt'}（自然口语·40–80秒·只用以上真实数据·不编造）→ 给用户确认 → sop.py approve {rid} s1 --note \"用户确认台词\"")
     say(out)
 
 
@@ -634,6 +662,11 @@ def cmd_voice(a):
     script = rd / "script.txt"
     if not script.exists() or script.stat().st_size < 20:
         die("NO_SCRIPT", f"先写 {script}（用 sop.py brief {rid} 的摘要，或自行撰写主题口播稿）")
+    if st["gates"].get("s1") != "approved":
+        die("GATE_LOCKED", f"台词未确认：先给用户确认 script.txt → sop.py approve {rid} s1 --note \"用户确认台词\"")
+    sr = rj(rd / "script_review.json") or {}
+    if sr.get("scriptSha256") != _sha(script):
+        die("SCRIPT_CHANGED", f"script.txt 在 S1 确认后被修改：重新给用户确认 → sop.py approve {rid} s1 --note \"用户确认台词\"")
     ref = cfg.get("voice_ref_wav") or os.environ.get("USER_VOICE_WAV", "")
     if not ref or not Path(ref).exists():
         die("REF_AUDIO_MISSING", "未提供参考音频 (<USER_VOICE_WAV>)，不使用默认音色。在 config.json 填 voice_ref_wav")
@@ -673,6 +706,8 @@ def cmd_lensflow(a):
     script = rd / "script.txt"
     if not script.exists():
         die("NO_SCRIPT", f"先写 {script}")
+    if st["gates"].get("s1") != "approved" or st["gates"].get("a1") != "approved":
+        die("GATE_LOCKED", "先完成 S1 台词确认 与 A1 素材确认")
     if st["gates"].get("d1") != "pending":
         die("GATE_DONE", f"D1 已是 {st['gates'].get('d1')}")
     root = cfg.get("footage_root") or ""
@@ -739,6 +774,77 @@ def cmd_lensflow(a):
     say(out)
 
 
+# ---------- 素材清单 + 下载 ----------
+def cmd_assets(a):
+    cfg = load_cfg()
+    st = load_state(a.run)
+    rid = st["runId"]
+    rd = run_dir(rid)
+    assets_dir = rd / "assets"
+    (assets_dir / "inbox").mkdir(parents=True, exist_ok=True)
+    sources = rj(assets_dir / "sources.json", {}) or {}
+    items = []
+    for p in sorted(assets_dir.rglob("*")):
+        if not p.is_file() or p.name.lower() == "sources.json":
+            continue
+        kind = ASSET_KINDS.get(p.suffix.lower())
+        if not kind:
+            continue
+        rel = p.relative_to(rd).as_posix()
+        entry = {"path": rel, "kind": kind, "bytes": p.stat().st_size}
+        if kind in ("video", "audio"):
+            dur = probe_duration(p, cfg)
+            if dur:
+                entry["duration"] = dur
+        meta = sources.get(rel) or sources.get(p.name) or {}
+        if isinstance(meta, dict):
+            for k in ("source", "url", "license", "scene", "note"):
+                if meta.get(k):
+                    entry[k] = meta[k]
+        items.append(entry)
+    manifest = {"runId": rid, "generatedAt": now(), "count": len(items), "items": items}
+    wj(rd / "assets.json", manifest)
+    note = ""
+    if st["gates"].get("a1") == "approved":
+        ar = rj(rd / "asset_review.json") or {}
+        if ar.get("assetsSha256") != _sha(rd / "assets.json"):
+            st["gates"]["a1"] = "pending"
+            save_state(st)
+            note = " | 素材有变动，A1 需重新确认"
+    out = [f"assets {len(items)} | manifest assets.json{note}"]
+    for it in items[:12]:
+        extra = it.get("duration") or f"{it['bytes'] / 1024:.0f}KB"
+        src = f" | {it.get('source')}" if it.get("source") else ""
+        out.append(f"- [{it['kind']}] {it['path']} | {extra}{src}")
+    if len(items) > 12:
+        out.append(f"... +{len(items) - 12} more in assets.json")
+    out.append(f"next: 把清单给用户确认 → sop.py approve {rid} a1 --note \"用户确认素材\"")
+    say(out)
+
+
+def cmd_fetch(a):
+    cfg = load_cfg()
+    st = load_state(a.run)
+    rid = st["runId"]
+    rd = run_dir(rid)
+    exe = cfg.get("yt_dlp") or shutil.which("yt-dlp") or shutil.which("yt-dlp.exe") or ""
+    if not exe or not (Path(exe).exists() or shutil.which(exe)):
+        die("YTDLP_MISSING", "未找到 yt-dlp；下载 https://github.com/yt-dlp/yt-dlp（或 pip install yt-dlp）后重跑 setup")
+    dl = rd / "assets" / "downloads"
+    dl.mkdir(parents=True, exist_ok=True)
+    out_tpl = str(dl / (a.name or "%(title).80s [%(id)s].%(ext)s"))
+    args = [exe, "--no-playlist", "-o", out_tpl]
+    if a.audio_only:
+        args += ["-x", "--audio-format", "mp3"]
+    if a.max_height:
+        args += ["-f", f"best[height<={a.max_height}]/best"]
+    args.append(a.url)
+    rc, tl = run_logged(args, rd, rd / "logs" / "ytdlp.log", timeout=1800)
+    if rc != 0:
+        die("YTDLP_FAILED", f"rc={rc}; 见 runs/{rid}/logs/ytdlp.log", tl)
+    say([f"downloaded (yt-dlp) → assets/downloads/ | next: sop.py assets {rid}"])
+
+
 # ---------- 人工门禁确认 ----------
 def cmd_approve(a):
     rid = a.run
@@ -746,7 +852,46 @@ def cmd_approve(a):
     rd = run_dir(rid)
     gates = st["gates"]
     gate = a.gate.lower()
+    note = (a.note or "").strip()
+    if gate == "s1":
+        script = rd / "script.txt"
+        if not script.exists() or script.stat().st_size < 40:
+            die("NO_SCRIPT", f"先写 {script}（完整口播稿）再给用户确认")
+        sha = _sha(script)
+        old = rj(rd / "script_review.json") or {}
+        if gates.get("s1") == "approved" and old.get("scriptSha256") == sha:
+            die("GATE_DONE", "S1 已确认且台词未变化")
+        if not note:
+            die("NEED_CONFIRMATION", '必须记录用户确认：sop.py approve <run> s1 --note "用户确认台词"')
+        wj(rd / "script_review.json", {
+            "runId": rid, "confirmedAt": now(), "note": note,
+            "scriptSha256": sha, "chars": len(script.read_text(encoding="utf-8", errors="replace")),
+        })
+        gates["s1"] = "approved"
+        save_state(st)
+        say([f"S1 approved (台词已确认) | script_review.json written",
+             f"next: 搜集素材（截图/yt-dlp/用户上传 assets/inbox）→ sop.py assets {rid} → 用户确认 → sop.py approve {rid} a1 --note \"用户确认素材\""])
+        return
+    if gate == "a1":
+        manifest = rd / "assets.json"
+        if not manifest.exists():
+            die("NEED_ASSETS", f"先运行 sop.py assets {rid} 生成素材清单并给用户确认")
+        sha = _sha(manifest)
+        old = rj(rd / "asset_review.json") or {}
+        if gates.get("a1") == "approved" and old.get("assetsSha256") == sha:
+            die("GATE_DONE", "A1 已确认且素材清单未变化")
+        if not note:
+            die("NEED_CONFIRMATION", '必须记录用户确认：sop.py approve <run> a1 --note "用户确认素材"')
+        wj(rd / "asset_review.json", {
+            "runId": rid, "confirmedAt": now(), "note": note, "assetsSha256": sha,
+        })
+        gates["a1"] = "approved"
+        save_state(st)
+        say([f"A1 approved (素材已确认) | asset_review.json written", f"next: sop.py voice {rid}"])
+        return
     if gate == "d1":
+        if gates.get("s1") != "approved" or gates.get("a1") != "approved":
+            die("GATE_LOCKED", "先完成 S1 台词确认 与 A1 素材确认")
         if gates.get("d1") != "pending":
             die("GATE_NOT_PENDING", f"D1={gates.get('d1')}")
         cands = (rj(rd / "d1_candidates.json") or {}).get("candidates") or []
@@ -773,6 +918,14 @@ def cmd_approve(a):
     if gate == "d2":
         if gates.get("d2") == "approved":
             die("GATE_DONE", "D2 已确认")
+        if gates.get("s1") != "approved" or gates.get("a1") != "approved":
+            die("GATE_LOCKED", "先完成 S1 台词确认 与 A1 素材确认")
+        sr = rj(rd / "script_review.json") or {}
+        if not (rd / "script.txt").exists() or sr.get("scriptSha256") != _sha(rd / "script.txt"):
+            die("SCRIPT_CHANGED", "script.txt 在 S1 确认后被修改：重新确认 → sop.py approve <run> s1 --note \"用户确认台词\"")
+        ar = rj(rd / "asset_review.json") or {}
+        if not (rd / "assets.json").exists() or ar.get("assetsSha256") != _sha(rd / "assets.json"):
+            die("ASSETS_CHANGED", "assets.json 在 A1 确认后被修改：重新运行 sop.py assets <run> 并确认 a1")
         req = ["script.txt", "voiceover.wav", "subtitles.srt", "selected_shots.json"]
         if st.get("kind") == "model-review":
             req.insert(0, "benchmark.json")
@@ -800,7 +953,7 @@ def cmd_approve(a):
         save_state(st)
         say([f"D3 approved (BGM 已确认) | next: sop.py montage {rid}"])
         return
-    die("BAD_GATE", "gate 仅支持 d1|d2|d3")
+    die("BAD_GATE", "gate 仅支持 s1|a1|d1|d2|d3")
 
 
 def cmd_bgm(a):
@@ -943,6 +1096,10 @@ def cmd_deliver(a):
     miss = [f for f in REQUIRED_DELIVERY if not (rd / f).exists()]
     if st.get("kind") == "model-review" and not (rd / "benchmark.json").exists():
         miss.append("benchmark.json")
+    if gates.get("s1") != "approved":
+        miss.append("S1台词确认")
+    if gates.get("a1") != "approved":
+        miss.append("A1素材确认")
     if gates.get("d1") not in ("approved", "skipped"):
         miss.append("D1确认")
     if gates.get("d2") != "approved":
@@ -965,7 +1122,8 @@ def cmd_deliver(a):
 
     shutil.copytree(rd, dst, ignore=ignore, symlinks=True)
     files = [{"path": p.relative_to(dst).as_posix(), "bytes": p.stat().st_size} for p in dst.rglob("*") if p.is_file()]
-    wj(dst / "manifest.json", {"runId": rid, "deliveredAt": st["deliveredAt"], "model": st.get("model"), "files": files})
+    wj(dst / "manifest.json", {"runId": rid, "deliveredAt": st["deliveredAt"], "kind": st.get("kind"),
+                               "title": st.get("title"), "model": st.get("model"), "files": files})
     total = sum(f["bytes"] for f in files)
     top = [f["path"] for f in files if "/" not in f["path"]]
     say([f"DELIVERED {dst} | {len(files)} files | {total / 1048576:.1f} MB",
@@ -981,7 +1139,7 @@ def cmd_status(a):
         have = [f for f in REQUIRED_DELIVERY if (rd / f).exists()]
         label = st.get("title") or st.get("model") or "?"
         say([f"RUN {rid} | {label}",
-             f"gates d1={g.get('d1')} d2={g.get('d2')} d3={g.get('d3')} delivered={bool(st.get('delivered'))}",
+             f"gates s1={g.get('s1')} a1={g.get('a1')} d1={g.get('d1')} d2={g.get('d2')} d3={g.get('d3')} delivered={bool(st.get('delivered'))}",
              "have: " + (", ".join(have) or "-"),
              f"next: {next_step(st)}"])
         return
@@ -1003,6 +1161,7 @@ def main():
     sub.add_parser("doctor").set_defaults(func=cmd_doctor)
     p = sub.add_parser("setup"); p.add_argument("--python", default=""); p.add_argument("--ffmpeg", default="")
     p.add_argument("--ref", default=""); p.add_argument("--tts-python", default="")
+    p.add_argument("--yt-dlp", default="")
     p.add_argument("--talkcraft-skill", default="")
     p.add_argument("--non-interactive", action="store_true"); p.set_defaults(func=cmd_setup)
 
@@ -1012,6 +1171,9 @@ def main():
     p = sub.add_parser("radar"); p.add_argument("grep", nargs="?", default=""); p.add_argument("--limit", type=int, default=25); p.set_defaults(func=cmd_radar)
     p = sub.add_parser("benchmark"); p.add_argument("run"); p.add_argument("--match", default=""); p.set_defaults(func=cmd_benchmark)
     p = sub.add_parser("brief"); p.add_argument("run"); p.set_defaults(func=cmd_brief)
+    p = sub.add_parser("assets"); p.add_argument("run"); p.set_defaults(func=cmd_assets)
+    p = sub.add_parser("fetch"); p.add_argument("run"); p.add_argument("url"); p.add_argument("--name", default="")
+    p.add_argument("--audio-only", action="store_true"); p.add_argument("--max-height", type=int, default=0); p.set_defaults(func=cmd_fetch)
     p = sub.add_parser("voice"); p.add_argument("run"); p.set_defaults(func=cmd_voice)
     p = sub.add_parser("lensflow"); p.add_argument("run"); p.set_defaults(func=cmd_lensflow)
     p = sub.add_parser("approve"); p.add_argument("run"); p.add_argument("gate"); p.add_argument("--select", default=""); p.add_argument("--preview", default=""); p.add_argument("--note", default=""); p.set_defaults(func=cmd_approve)
