@@ -1,0 +1,26 @@
+# runtime / personal config
+config.json
+state/
+delivery/
+.logs/
+refs/
+*.wav
+*.mp3
+*.mp4
+*.otio
+
+# dependencies / build
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+tools/ai-montage-agent/
+tools/video-shotcraft/
+tools/video-talkcraft/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

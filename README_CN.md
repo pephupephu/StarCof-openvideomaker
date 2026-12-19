@@ -1,0 +1,156 @@
+# StarCof OpenVideoMaker
+
+[English](README.md) | 简体中文 | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
+
+**一条由 AI Agent 驱动的视频流水线：把一个刚发布的新模型，变成 60 秒左右、克隆人声、数据真实的测评视频——产出可编辑 Remotion 工程与完整交付包。**
+
+StarCof OpenVideoMaker 面向「模型测评快反 SOP v2.1」。任何能读写文件、执行命令的编码 Agent（OpenCode / Claude Code / Codex 等）通过确定性编排器 `sop.py`，完成情报收集、真实实测数据抓取、口播稿撰写、克隆配音、字幕生成、Remotion 动效渲染、BGM 混音与交付打包。
+
+全程**不自动发布**，**绝不伪造实测数据**。
+
+---
+
+## 亮点
+
+- **只用真实数据** — 实测指标来自 [free-model-radar](https://fm.ggball.top)（`/api/results`、`/api/trends`）；找不到匹配就停止，绝不编造数字。
+- **克隆人声，不用预设音色** — 本地 [VoiceStudio / OmniVoice](https://github.com/debpalash/VoiceStudio) + 用户自己的参考音频；没有参考音频直接拒绝执行。
+- **可编辑交付** — Remotion 源码工程、`subtitles.srt`、`voiceover.wav`、`timeline.otio`，以及混好 BGM 的 `final_montage.mp4`。
+- **三道人工门禁** — D1 素材、D2 首镜、D3 BGM 都写在代码里强制校验，不只是提示词。
+- **交互式配置** — `sop.py setup` 逐项询问本地路径；路径缺失会提示并给出下载地址。
+- **对 Agent 友好** — CLI 输出 ≤24 行、长输出落日志、附 token 纪律指南。
+- **多语言文档** — 10 种语言 README + 中英文详细 Agent 指南。
+
+---
+
+## 流程
+
+```
+sop.py setup → doctor → intel → 用户选题 → benchmark → brief
+→ 写口播稿 → voice（克隆配音+字幕）→ D1 素材门禁
+→ D2 首镜预览 → 渲染全片 → D3 BGM 确认
+→ montage（侧链混音 + OTIO）→ deliver 交付
+```
+
+---
+
+## 环境依赖
+
+| 软件 | 用途 | 下载 / 安装 |
+|---|---|---|
+| Windows 10/11 + PowerShell | 当前脚本按 Windows 写 | — |
+| Python 3.12 | 跑 `sop.py` 和 TTS 适配器 | https://www.python.org/downloads/ |
+| Python 3.10+ + faster-whisper | 字幕 | `python -m pip install faster-whisper` |
+| ffmpeg / ffprobe | 探测、混音、抽帧 | https://ffmpeg.org/download.html |
+| Node.js 20+ / npm | Remotion 渲染 | https://nodejs.org/ |
+| VoiceStudio（OmniVoice Studio） | 本地克隆 TTS，`127.0.0.1:3900` | https://github.com/debpalash/VoiceStudio |
+| video-talkcraft | 动效规范 skill（可选，建议） | https://github.com/Vincentwei1021/video-talkcraft |
+| video-shotcraft | 124 张镜头卡 + demo（可选） | https://github.com/Vincentwei1021/video-shotcraft |
+
+**硬件**：建议 GPU 8GB+ 显存（12GB+ 更佳）跑 OmniVoice；内存 16GB+；空闲磁盘 30GB+（建议 60GB+）。
+
+**素材**：10–30 秒干净、未被加速的本人授权参考音频；有商用授权的 BGM。
+
+---
+
+## 快速开始
+
+```powershell
+# 1. 克隆
+git clone https://github.com/pephupephu/StarCof-openvideomaker.git
+cd StarCof-openvideomaker
+
+# 2. 配置（交互式；路径不存在会给出下载地址）
+python sop.py setup
+
+# 3. 用你选的 Python 安装字幕依赖
+<python> -m pip install -r requirements.txt
+
+# 4. 启动 VoiceStudio，然后体检
+python sop.py doctor
+```
+
+`sop.py setup` 会依次询问：
+
+1. **Python**（装 `faster-whisper` 的解释器）
+2. **ffmpeg** 可执行文件
+3. **参考音频**（10–30 秒干净人声）
+4. **video-talkcraft** skill 目录（可选）
+
+非交互示例：
+
+```powershell
+python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO> `
+  --talkcraft-skill <TALK_CRAFT_DIR>
+```
+
+配置写入 `config.json`（**已 gitignore**）。个人路径、参考音频、BGM 不要提交进 Git。
+
+---
+
+## 命令一览
+
+| 命令 | 作用 |
+|---|---|
+| `sop.py setup` | 交互式路径配置，缺依赖给下载地址 |
+| `sop.py doctor` | 检查 Python、ffmpeg、faster-whisper、Node.js、VoiceStudio、参考音频、TTS、skill |
+| `sop.py intel` | 列出 ≤10 条新模型候选（AIHOT + HuggingFace） |
+| `sop.py new <编号>` | 用候选创建 run |
+| `sop.py radar [关键词]` | 搜索 free-model-radar 模型目录 |
+| `sop.py benchmark <run>` | 抓真实实测数据 + 原始证据 |
+| `sop.py brief <run>` | 输出写稿用的紧凑数据摘要 |
+| `sop.py voice <run>` | 克隆配音 + faster-whisper 字幕 |
+| `sop.py lensflow <run>` | D1 素材候选（无素材库自动跳过） |
+| `sop.py approve <run> d1\|d2\|d3` | 写入人工确认（D2 必须带 `--preview`） |
+| `sop.py bgm <run> <路径>` | 导入用户确认的 BGM |
+| `sop.py done <run> d2 --file <mp4>` | 登记渲染好的全片 |
+| `sop.py montage <run>` | ffmpeg 侧链混 BGM + 生成 `timeline.otio` |
+| `sop.py deliver <run>` | 打包 `delivery/<run>/` 并生成 manifest |
+| `sop.py status [run]` | 查看门禁、产物、下一步 |
+
+---
+
+## 三道人工门禁（代码强制）
+
+| 门禁 | 规则 |
+|---|---|
+| **D1** 素材 | 有候选必须用户选；无素材库可自动跳过 |
+| **D2** 首镜 | 必须有用户确认过的首镜预览文件，才能继续渲全片 |
+| **D3** BGM | 必须有用户确认的 `bgm.mp3`，才能混音 |
+
+---
+
+## 交付内容
+
+`delivery/<run>/` 包含：
+
+- `final_montage.mp4` — 混入 BGM（人声出现时自动压低）的成片
+- `talkcraft_output.mp4` — 无 BGM 全片
+- `timeline.otio` — 可编辑时间线（视频轨 + 音频轨）
+- `talkcraft/` — Remotion 源码工程（不含 `node_modules`）
+- `voiceover.wav`、`subtitles.srt`、`script.txt`
+- `benchmark.json` + `evidence/`、`trigger.json`、`first_shot.json`、`selected_shots.json`、`bgm.mp3`
+- `manifest.json` — 文件清单与大小
+
+---
+
+## 文档
+
+- [Agent 使用指南（简体中文）](docs/AGENT_GUIDE.zh-CN.md) — 完整流程、环境、TTS 踩坑、门禁、排错、验收清单
+- [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — full workflow, setup, TTS pitfalls, gates, troubleshooting
+- [Agent skill 入口](skills/model-review-agent/SKILL.md)
+- [视频技术调研](docs/video-tech-research.md) — Remotion / 视频开源仓库与授权调研
+
+---
+
+## 授权说明
+
+- 本仓库采用 [MIT License](LICENSE)。
+- Remotion 有独立授权：个人及 ≤3 员工组织免费，更大组织需 Remotion Company License。
+- VoiceStudio 为 AGPL-3.0；video-shotcraft 为 Apache-2.0；GSAP 商用免费但非 OSI 开源。商用前请逐项核对依赖与素材授权。
+- 只克隆本人或已获授权的声音；BGM、字体、图片、LUT 需确认授权。
+
+---
+
+## 参与贡献
+
+欢迎提 Issue 和 Pull Request。请勿提交个人路径、密钥、参考音频或私有素材。

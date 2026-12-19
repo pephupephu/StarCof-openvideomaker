@@ -1,0 +1,13 @@
+{
+  "python": "",
+  "ffmpeg": "",
+  "voice_ref_wav": "",
+  "tts_cmd": [],
+  "subtitle_model": "small",
+  "subtitle_lang": "zh",
+  "footage_root": "",
+  "lensflow_cmd": [],
+  "lensflow_cwd": "",
+  "lensflow_candidates_json": "",
+  "talkcraft_skill": ""
+}
