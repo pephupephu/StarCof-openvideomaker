@@ -175,6 +175,7 @@ Configuration is saved to `config.json`, which is **gitignored**. Keep your pers
 - [Agent Guide (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — 完整流程、环境、踩坑、门禁、排错
 - [Agent skill entry](skills/openvideomaker/SKILL.md)
 - [Video tech research](docs/video-tech-research.md) — survey of Remotion/video open-source repos and licenses
+- [Visual inspiration cards](docs/visual-recipes.md) — 14 curated motion-graphics ideas from awesome-opus5-5-videos (borrow techniques, not prompts)
 
 ---
 

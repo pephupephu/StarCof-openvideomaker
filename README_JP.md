@@ -171,6 +171,7 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Agent 使用指南（简体中文）](docs/AGENT_GUIDE.zh-CN.md)
 - [Agent skill 入口](skills/openvideomaker/SKILL.md)
 - [動画技術調査](docs/video-tech-research.md)
+- [ビジュアル・インスピレーションカード](docs/visual-recipes.md) — awesome-opus5-5-videos から厳選した 14 のモーショングラフィックス手法（プロンプトは転載しない）
 
 ---
 

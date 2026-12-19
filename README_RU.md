@@ -171,6 +171,7 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Руководство агента (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — подробное руководство на китайском
 - [Точка входа skill](skills/openvideomaker/SKILL.md)
 - [Исследование видео-технологий](docs/video-tech-research.md) — обзор open-source репозиториев Remotion/видео и лицензий
+- [Карточки визуального вдохновения](docs/visual-recipes.md) — 14 идей моушн-графики из awesome-opus5-5-videos (брать приёмы, а не промпты)
 
 ---
 

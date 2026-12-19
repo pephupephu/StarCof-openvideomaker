@@ -43,6 +43,7 @@ intel → user picks a model → new → benchmark (real data) → brief → scr
 | `docs/AGENT_GUIDE.zh-CN.md` | Detailed guide (Chinese) |
 | `docs/AGENT_GUIDE.en.md` | This guide |
 | `docs/video-tech-research.md` | Survey of open-source Remotion/video repos |
+| `docs/visual-recipes.md` | 14 visual inspiration cards from viral code animations (borrow techniques, not prompts) |
 
 ---
 
@@ -355,6 +356,7 @@ First-shot suggestions:
 - Deep indigo background + teal/violet/magenta/champagne-gold/coral washes, near-white text, bloom lift (adapt palette to the topic)
 - User-provided images/illustrations via an `AnimeCutIn`-style component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
 - **Picture-in-picture (PIP) presenter**: when the user provides a looping character video, use Remotion `<OffthreadVideo muted loop>` at the bottom-right, rounded/circular mask + thin stroke, ~300–360px wide at 1080p, clear of subtitles and key data; it loops continuously like a presenter talking
+- **Inspiration cards**: when a scene or effect stalls, check `docs/visual-recipes.md` (14 curated picks from awesome-opus5-5-videos) — borrow the formal concept, visual rules and rhythm constraints, then rewrite them as Remotion shots; do not copy single-file HTML or prompts directly; watch originals via the linked posts
 
 Output `talkcraft/first_shot_preview.mp4`, 1920×1080@30, H.264+AAC.
 
@@ -480,6 +482,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 |---|---|---|
 | `Vincentwei1021/video-shotcraft` | 124 shot cards + demos | Apache-2.0 |
 | `Vincentwei1021/video-talkcraft` | Talking-head video skill | See repo LICENSE |
+| `yihui-dev/awesome-opus5-5-videos` | 703 code-animation prompts (visual inspiration cards, see docs/visual-recipes.md) | MIT (the list; prompts/videos belong to their creators) |
 | `debpalash/VoiceStudio` | Local cloned TTS | AGPL-3.0 |
 | `Remocn/remocn` | 935 Remotion components/transitions | MIT |
 | `@remotion/effects` + `@remotion/luts` | LUT/color/light leaks | Remotion License (needs ≥4.0.526) |

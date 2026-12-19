@@ -20,7 +20,7 @@ description: 任意主题的克隆口播视频流水线（StarCof OpenVideoMaker
 6. `sop.py voice <run>`（克隆音 + faster-whisper 字幕）。缺参考音频/TTS 配置就停，**禁止默认音色**。字幕 ASR 错字以 `script.txt` 校正。
 7. `sop.py lensflow <run>`：无素材库自动跳过；有候选就把候选清单给用户选 → 用户确认后 `sop.py approve <run> d1 --select 1,2`。
 8. D2/D3 与重活（video-talkcraft 首镜与全片、渲染、混音）**交给 renderer 子代理**，只收 ≤3 行结论：
-   - D2 首镜：子代理按 `video-talkcraft` + `video-shotcraft` 做首镜预览（放进 `runs/<run>/talkcraft/`）→ 预览路径给用户确认 → `sop.py approve <run> d2 --preview <文件>` → 子代理渲全片到 `runs/<run>/talkcraft_output.mp4` → `sop.py done <run> d2 --file <文件>`。
+   - D2 首镜：子代理按 `video-talkcraft` + `video-shotcraft` 做首镜预览（放进 `runs/<run>/talkcraft/`；卡住时翻 `<REPO>\docs\visual-recipes.md` 精选 14 条灵感卡，只借手法不搬 prompt）→ 预览路径给用户确认 → `sop.py approve <run> d2 --preview <文件>` → 子代理渲全片到 `runs/<run>/talkcraft_output.mp4` → `sop.py done <run> d2 --file <文件>`。
    - D3 BGM：用户给 bgm 文件 → `sop.py bgm <run> <路径>` → 用户确认 → `sop.py approve <run> d3` → `sop.py montage <run>`（ffmpeg 侧链混 BGM + 生成 `timeline.otio`）。
 9. `sop.py deliver <run>` → 把返回的 delivery 路径给用户，停止。**不调用任何发布/投稿 API**。
 

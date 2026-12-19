@@ -171,6 +171,7 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Agent Guide (English)](docs/AGENT_GUIDE.en.md)
 - [Agent skill 入口](skills/openvideomaker/SKILL.md)
 - [影片技術調研](docs/video-tech-research.md)
+- [視覺靈感卡](docs/visual-recipes.md) — 從 awesome-opus5-5-videos 精選的 14 條動效靈感（借手法，不搬 prompt）
 
 ---
 

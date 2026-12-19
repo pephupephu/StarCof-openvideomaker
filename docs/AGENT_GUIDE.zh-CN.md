@@ -43,6 +43,7 @@ intel 情报 → 用户选题 → new → benchmark 真实实测 → brief 摘�
 | `docs/AGENT_GUIDE.zh-CN.md` | 本指南 |
 | `docs/AGENT_GUIDE.en.md` | 英文指南 |
 | `docs/video-tech-research.md` | Remotion 商业视频开源仓库调研 |
+| `docs/visual-recipes.md` | 14 条爆款代码动画的视觉灵感卡（借手法/结构，不搬 prompt） |
 
 ---
 
@@ -365,6 +366,7 @@ python sop.py lensflow <run>
 - 深靛蓝底 + 青绿/紫罗兰/品红/香槟金/珊瑚多彩 washes，文字近白，bloom 提亮（配色可按主题调整）
 - 用户提供的图片/插画用 `AnimeCutIn` 类组件：圆角玻璃卡 + Ken Burns + 按幕调色，避开字幕，单次 3–5 秒
 - **画中画（PIP）主播**：用户提供循环人物视频时，用 Remotion `<OffthreadVideo muted loop>` 放在右下角，圆角/圆形遮罩 + 细描边，宽约 300–360px（1080p 下），避开字幕与关键数据；它一直循环播放，像主播在讲解
+- **灵感卡**：分镜/动效卡住时翻 `docs/visual-recipes.md`（awesome-opus5-5-videos 精选 14 条）——只借「形式概念 + 视觉规则 + 节奏约束」，改写成 Remotion 镜头，不直接搬单文件 HTML 或 prompt；看原片走卡片里的原帖链接
 
 输出 `talkcraft/first_shot_preview.mp4`，1920×1080@30，H.264+AAC。
 
@@ -490,6 +492,7 @@ python sop.py deliver <run>
 |---|---|---|
 | `Vincentwei1021/video-shotcraft` | 124 张镜头卡 + demo | Apache-2.0 |
 | `Vincentwei1021/video-talkcraft` | 口播视频 skill | 见仓库 LICENSE |
+| `yihui-dev/awesome-opus5-5-videos` | 703 条代码动画 prompt 合集（视觉灵感卡，见 docs/visual-recipes.md） | MIT（列表本身；各 prompt/视频归原作者） |
 | `debpalash/VoiceStudio` | 本地克隆 TTS | AGPL-3.0 |
 | `Remocn/remocn` | 935 个 Remotion 组件/转场 | MIT |
 | `@remotion/effects` + `@remotion/luts` | LUT/调色/漏光 | Remotion License（需 ≥4.0.526） |

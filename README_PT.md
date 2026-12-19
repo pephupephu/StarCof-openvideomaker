@@ -171,6 +171,7 @@ A configuração vai para `config.json` (**ignorado pelo git**). Não envie cami
 - [Guia do agente (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — guia detalhado em chinês
 - [Entrada do skill de agente](skills/openvideomaker/SKILL.md)
 - [Pesquisa de tecnologia de vídeo](docs/video-tech-research.md) — repositórios open source de Remotion/vídeo e licenças
+- [Cartões de inspiração visual](docs/visual-recipes.md) — 14 ideias de motion graphics do awesome-opus5-5-videos (usar técnicas, não prompts)
 
 ---
 

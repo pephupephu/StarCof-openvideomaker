@@ -171,6 +171,7 @@ La configuración se guarda en `config.json` (**ignorado por git**). No subas ru
 - [Guía del agente (简体中文)](docs/AGENT_GUIDE.zh-CN.md)
 - [Entrada del skill de agente](skills/openvideomaker/SKILL.md)
 - [Investigación de tecnología de vídeo](docs/video-tech-research.md)
+- [Tarjetas de inspiración visual](docs/visual-recipes.md) — 14 ideas de motion graphics de awesome-opus5-5-videos (tomar técnicas, no prompts)
 
 ---
 

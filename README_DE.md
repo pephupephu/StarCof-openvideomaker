@@ -171,6 +171,7 @@ Die Konfiguration wird in `config.json` gespeichert (**in .gitignore**). Persön
 - [Agent-Anleitung (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — ausführlicher chinesischer Guide
 - [Agent-Skill-Einstieg](skills/openvideomaker/SKILL.md)
 - [Video-Technik-Recherche](docs/video-tech-research.md) — Open-Source-Repos zu Remotion/Video und Lizenzen
+- [Visuelle Inspirationskarten](docs/visual-recipes.md) — 14 kuratierte Motion-Graphics-Ideen aus awesome-opus5-5-videos (Techniken übernehmen, keine Prompts)
 
 ---
 
