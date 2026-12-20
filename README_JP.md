@@ -172,6 +172,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Agent skill 入口](skills/openvideomaker/SKILL.md)
 - [動画技術調査](docs/video-tech-research.md)
 - [ビジュアル・インスピレーションカード](docs/visual-recipes.md) — awesome-opus5-5-videos から厳選した 14 のモーショングラフィックス手法（プロンプトは転載しない）
+- [Remotion コンポーネントパターン](docs/remotion-patterns.md) — そのまま貼れる淡い動く背景板、環境エフェクト、チャプタープログレスバー、常駐プレゼンター PIP
+- ナレーション後処理ツール — `tools/audio_rework.py`：長い無音を圧縮 + 速度アップ + ラウドネス正規化 + タイムライン再マッピング
 
 ---
 

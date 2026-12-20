@@ -1,6 +1,6 @@
 # StarCof OpenVideoMaker · Agent Guide (English)
 
-Version: v2.2 (2026-12-19)
+Version: v2.3 (2026-12-20)
 Audience: any coding agent that can read/write files and run commands (OpenCode, Claude Code, Codex, etc.).
 Goal: turn **any topic** (explainers, product intros, news breakdowns, tutorials, model reviews, ...) into an editable ~60s cloned-voice video package — reproducible, no auto-publishing.
 
@@ -34,6 +34,7 @@ intel → user picks a model → new → benchmark (real data) → brief → scr
 | `subtitle.py` | faster-whisper SRT generator (called by `sop.py voice`) |
 | `selftest.py` | Offline self-test (S1/A1/D1/D2/D3 gates, approval records, packaging, OTIO builder) |
 | `tools/tts_voicestudio.py` | Local VoiceStudio REST voice-cloning adapter |
+| `tools/audio_rework.py` | Voiceover post-processing: compress long pauses + speed up + loudness normalize, and remap `timing.json` / `cues.json` / `*.srt` (stdlib + ffmpeg) |
 | `config.example.json` | Config template (`sop.py setup` writes `config.json`) |
 | `config.json` | Machine-local config (**gitignored, never commit**) |
 | `state/runs/<run>/` | Per-run script, assets, voiceover, subtitles, render project, evidence, logs |
@@ -44,6 +45,7 @@ intel → user picks a model → new → benchmark (real data) → brief → scr
 | `docs/AGENT_GUIDE.en.md` | This guide |
 | `docs/video-tech-research.md` | Survey of open-source Remotion/video repos |
 | `docs/visual-recipes.md` | 14 visual inspiration cards from viral code animations (borrow techniques, not prompts) |
+| `docs/remotion-patterns.md` | Paste-ready Remotion component patterns: faint animated backdrop, ambient layer, top chapter rail, persistent presenter PIP |
 
 ---
 
@@ -317,6 +319,25 @@ Steps:
   ```
 - The adapter's `--speed` flag (0.25–4.0, >1 faster) is only a fallback when the reference audio cannot be replaced
 
+### Voiceover post-processing: trim pauses + speed up + normalize loudness (no re-TTS)
+
+If the user says the pacing is slow, pauses are too long, or the voice is too quiet after D2 approval, post-process the existing wav and remap the timeline instead of regenerating TTS:
+
+```powershell
+# dry-run first to see how many seconds would be cut
+python tools/audio_rework.py --wav state/runs/<run>/voiceover.wav --src state/runs/<run>/talkcraft/remotion/src --dry-run
+# apply (--out may equal --wav; originals are backed up as .bak)
+python tools/audio_rework.py --wav state/runs/<run>/voiceover.wav --src state/runs/<run>/talkcraft/remotion/src --out state/runs/<run>/voiceover.wav
+```
+
+- Defaults: silence threshold `-38 dBFS`, only silences `≥0.40s`, keep `0.45s` for normal pauses / `0.60s` at paragraph boundaries, `atempo=1.10`, `loudnorm=I=-15:TP=-1.5:LRA=11` (override with `--speed/--pause/--para-pause/--silence-db/--min-silence/--lufs`)
+- Time map `newT = warp(t) / speed`: rewrites `timing.json` (`totalSec/paragraphs/cues/chars/asrSegments`), `cues.json`, `src/*.srt`; `--selftest` runs a pure-logic check
+- **Not automatic**: hard-coded scene anchors. Sync `SHOTS`, `Root.tsx` duration and `at(...)` literals with the new `timing.json`, run `npx tsc --noEmit`, then re-render
+- Loudness check (`voiceover.wav` should be about mean −16 dB / max −1.5 dB):
+  ```powershell
+  ffmpeg -hide_banner -i state/runs/<run>/voiceover.wav -af volumedetect -f null -
+  ```
+
 ### Subtitle correction
 
 faster-whisper misrecognizes model names, acronyms, and proper nouns. Correct the text against `script.txt` while keeping the SRT timings; split long cues proportionally. Aim for 1–2 lines per cue, ≤18 CJK characters per line.
@@ -355,7 +376,12 @@ First-shot suggestions:
 - `circle-match-iris` / light-leak transitions
 - Deep indigo background + teal/violet/magenta/champagne-gold/coral washes, near-white text, bloom lift (adapt palette to the topic)
 - User-provided images/illustrations via an `AnimeCutIn`-style component: rounded glass card + Ken Burns + per-act tint, avoid subtitles, 3–5s each
-- **Picture-in-picture (PIP) presenter**: when the user provides a looping character video, use Remotion `<OffthreadVideo muted loop>` at the bottom-right, rounded/circular mask + thin stroke, ~300–360px wide at 1080p, clear of subtitles and key data; it loops continuously like a presenter talking
+- **Picture-in-picture (PIP) presenter**: when the user provides a looping character video, use `@remotion/media` `<Video src={staticFile(...)} loop muted>` (Remotion's built-in `OffthreadVideo` has no `loop` prop and will not loop) at the bottom-right, circular/rounded mask + conic gradient ring + thin stroke, ~300–360px wide at 1080p, clear of subtitles and key data; add a persistent nameplate (live dot + name + 4 animated audio bars) so it feels like a presenter talking. Full component in `docs/remotion-patterns.md` §4
+- **Faint animated backdrop / ambient layer / chapter rail** (richer visuals without fighting text; validated on a 252s video):
+  - Faint backdrop: downscale illustrations/photos to 960px JPG in `public/painter/`, rotate per shot + slow pan/push-in + 1.8s crossfade, `BASE_OP≈0.46`, `screen` blend + center/bottom scrim
+  - Ambient layer: rotating conic beams + 30 deterministic drifting bokeh + one shooting star every 8.5s
+  - Top chapter rail: 5px gradient progress + shot ticks + glowing playhead, mounted after `<Transitions />`
+  - Code and image-prep command: `docs/remotion-patterns.md` §1–3
 - **Inspiration cards**: when a scene or effect stalls, check `docs/visual-recipes.md` (14 curated picks from awesome-opus5-5-videos) — borrow the formal concept, visual rules and rhythm constraints, then rewrite them as Remotion shots; do not copy single-file HTML or prompts directly; watch originals via the linked posts
 
 Output `talkcraft/first_shot_preview.mp4`, 1920×1080@30, H.264+AAC.
@@ -396,14 +422,20 @@ python sop.py approve <run> d3 --note "user-selected BGM"
 python sop.py montage <run>
 ```
 
-`sop.py montage` mixes BGM into the full video with ffmpeg (sidechain compression: BGM ducks under voice, fade-in at start / fade-out at end) and writes `timeline.otio` (video track + BGM track). Equivalent filter graph:
+`sop.py montage` mixes BGM into the full video with ffmpeg (sidechain compression: BGM ducks under voice, fade-in at start / fade-out at end, limiter at the end against clipping) and writes `timeline.otio` (video track + BGM track). Equivalent filter graph:
 
 ```text
 [0:a]asplit=2[v][sc];
-[1:a]volume=0.18,afade=t=in:st=0:d=1.5,afade=t=out:st=<duration-1.8>:d=1.8[bg];
-[bg][sc]sidechaincompress=threshold=0.06:ratio=8:attack=15:release=350[duck];
-[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]
+[1:a]volume=1.4,afade=t=in:st=0:d=1.5,afade=t=out:st=<duration-1.8>:d=1.8[bg];
+[bg][sc]sidechaincompress=threshold=0.22:ratio=3.5:attack=15:release=350[duck];
+[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.92:level=false[a]
 ```
+
+- BGM level uses `volume=1.4` (optionally pre-attenuate the BGM file with `volume=0.72` before `sop.py bgm`; aim for BGM about 6 dB below the voice); `sidechaincompress=threshold=0.22:ratio=3.5` gives gentle ducking (the old `0.06/8` was too aggressive and buried the BGM)
+- Always verify with `volumedetect`: clear voice, audible BGM, `max_volume` ≤ −1 dB (no clipping); optionally check for black frames with `blackdetect`
+  ```powershell
+  ffmpeg -hide_banner -i state/runs/<run>/final_montage.mp4 -af volumedetect -f null -
+  ```
 
 Outputs `final_montage.mp4` and `timeline.otio`.
 
@@ -459,6 +491,11 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | `clone_ref_too_long` | Reference audio >20s | Adapter trims to 9s; trim manually if it persists |
 | `REF_TOO_SHORT` | Reference audio <1KB | Use a 10–30s clean voice clip |
 | Wrong TTS pacing | Reference audio sped up/slowed | Fix with `atempo` on the reference, not `speed` |
+| Pacing slow / pauses too long / voice quiet | Needs post-processing + timeline remap | `tools/audio_rework.py --wav ... --src talkcraft/remotion/src [--dry-run]`, then sync scene anchors |
+| Subtitles/scenes misaligned after voice rework | `timing.json` changed but anchors/`SHOTS`/`Root.tsx` not updated | Update `at(...)` literals and durations from the new `timing.json` → `npx tsc --noEmit` → re-render |
+| PIP video does not loop / stuck on one frame | Used `OffthreadVideo` (no `loop` prop) | Use `@remotion/media` `<Video loop muted>` |
+| Voice in final video ~3 dB lower than `voiceover.wav` | Remotion output encoding/channel difference (measured source −15.9 dB → −18.9 dB in video, no clipping) | Expected; verify with `volumedetect`, do not re-render for it |
+| BGM barely audible / voice ducked | Sidechain too aggressive or BGM too quiet | Ensure `sop.py montage` uses `volume=1.4` + `threshold=0.22:ratio=3.5` + `alimiter=limit=0.92:level=false`; keep BGM source ~6 dB under the voice |
 | Wrong English/model names in subtitles | whisper errors | Correct text against `script.txt`, keep timings |
 | `NO_SCRIPT` | `script.txt` not written yet | Write the full script first |
 | `GATE_LOCKED` | S1/A1/D1/D2/D3 not approved | Follow `sop.py status <run>` next steps |
@@ -499,7 +536,7 @@ Commercial notes: Remotion itself uses the Remotion License (orgs with >3 employ
 ## 16. Copy-paste starter prompt for any agent
 
 ```text
-You are working in the StarCof-openvideomaker repository, running the StarCof OpenVideoMaker pipeline (v2.2) for any topic.
+You are working in the StarCof-openvideomaker repository, running the StarCof OpenVideoMaker pipeline (v2.3) for any topic.
 Read docs/AGENT_GUIDE.en.md first and follow its workflow and gates strictly.
 
 Hard rules:
@@ -523,13 +560,14 @@ Task for this run: <fill in: topic/content / continue a run / voice only / deliv
 - [ ] Model-review preset: `benchmark.json` has real data + evidence, no fabrication
 - [ ] `script.txt` is natural spoken language, matches facts / benchmark numbers, approved by user (`script_review.json`)
 - [ ] `assets/` has source records (`sources.json`), manifest approved by user (`asset_review.json`)
-- [ ] `voiceover.wav` uses the user's reference audio, length as requested (default 40–80s)
+- [ ] `voiceover.wav` uses the user's reference audio, length as requested (default 40–80s), `volumedetect` about mean −16 dB / max ≤ −1.5 dB
+- [ ] If the voiceover timeline was reworked: `timing.json` / `cues.json` / `*.srt` and scene anchors, `SHOTS`, `Root.tsx` are in sync
 - [ ] `subtitles.srt` text corrected, timings aligned
 - [ ] D1 approved or legitimately skipped
 - [ ] D2 first shot has a user approval record (`first_shot.json`)
 - [ ] `talkcraft_output.mp4` matches voiceover length, no placeholder shots
 - [ ] D3 BGM approved (`bgm.mp3`)
-- [ ] `final_montage.mp4` has BGM, clear voice, no clipping
+- [ ] `final_montage.mp4` has BGM, clear voice, no clipping (`volumedetect` max ≤ −1 dB), no black frames
 - [ ] `timeline.otio` opens with correct tracks
 - [ ] `delivery/<run>/` complete and reasonably sized
 - [ ] No publish/submit API was called

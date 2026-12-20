@@ -172,6 +172,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Agent skill 入口](skills/openvideomaker/SKILL.md)
 - [影片技術調研](docs/video-tech-research.md)
 - [視覺靈感卡](docs/visual-recipes.md) — 從 awesome-opus5-5-videos 精選的 14 條動效靈感（借手法，不搬 prompt）
+- [Remotion 元件模式](docs/remotion-patterns.md) — 可直接貼上的淡動態背景板、環境動效、章節進度條、常駐主播 PIP
+- 配音後處理工具 — `tools/audio_rework.py`：壓長停頓 + 提速 + 響度歸一 + 時間軸重排
 
 ---
 

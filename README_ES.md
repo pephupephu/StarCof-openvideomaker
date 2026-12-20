@@ -172,6 +172,8 @@ La configuración se guarda en `config.json` (**ignorado por git**). No subas ru
 - [Entrada del skill de agente](skills/openvideomaker/SKILL.md)
 - [Investigación de tecnología de vídeo](docs/video-tech-research.md)
 - [Tarjetas de inspiración visual](docs/visual-recipes.md) — 14 ideas de motion graphics de awesome-opus5-5-videos (tomar técnicas, no prompts)
+- [Patrones de componentes Remotion](docs/remotion-patterns.md) — fondo animado tenue, capa ambiental, barra de capítulos y PIP de presentador listos para pegar
+- Herramienta de posprocesado de voz — `tools/audio_rework.py`: recorta pausas largas, acelera, normaliza volumen y reasigna la línea de tiempo
 
 ---
 

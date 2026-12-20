@@ -1,6 +1,6 @@
 # StarCof OpenVideoMaker · 任意 Agent 使用指南（简体中文）
 
-版本：v2.2（2026-12-19）
+版本：v2.3（2026-12-20）
 适用对象：任何能读写文件、执行命令的编码 Agent（OpenCode / Claude Code / Codex 等）。
 目标：**任意主题**（知识科普、产品介绍、资讯解读、教程、模型测评……）都能做成一条 60 秒左右的克隆口播视频包，全程可复现、可编辑、不自动发布。
 
@@ -34,6 +34,7 @@ intel 情报 → 用户选题 → new → benchmark 真实实测 → brief 摘�
 | `subtitle.py` | faster-whisper 字幕生成（由 `sop.py voice` 调用） |
 | `selftest.py` | 离线自检（S1/A1/D1/D2/D3 门禁顺序、确认留痕、交付打包、OTIO 生成） |
 | `tools/tts_voicestudio.py` | VoiceStudio 本地 REST 克隆 TTS 适配器 |
+| `tools/audio_rework.py` | 配音后处理：压缩长停顿 + 提速 + 响度归一，并同步重排 `timing.json` / `cues.json` / `*.srt`（纯标准库 + ffmpeg） |
 | `config.example.json` | 配置模板（`sop.py setup` 生成 `config.json`） |
 | `config.json` | 本机配置（**已 gitignore，不要提交**） |
 | `state/runs/<run>/` | 单次运行的脚本、素材、配音、字幕、渲染工程、证据、日志 |
@@ -44,6 +45,7 @@ intel 情报 → 用户选题 → new → benchmark 真实实测 → brief 摘�
 | `docs/AGENT_GUIDE.en.md` | 英文指南 |
 | `docs/video-tech-research.md` | Remotion 商业视频开源仓库调研 |
 | `docs/visual-recipes.md` | 14 条爆款代码动画的视觉灵感卡（借手法/结构，不搬 prompt） |
+| `docs/remotion-patterns.md` | 可直接粘贴的 Remotion 组件模式：淡动态背景板、环境动效、顶部章节进度条、常驻主播 PIP |
 
 ---
 
@@ -327,6 +329,25 @@ python sop.py voice <run>
   ```
 - 适配器 `--speed` 参数（0.25–4.0，>1 更快）只在参考音频无法更换时用
 
+### 配音后处理：压停顿 + 提速 + 响度归一（不重新 TTS）
+
+D2 首镜通过后，用户反馈「语速偏慢 / 停顿太长 / 人声偏小」时，不要重新 TTS，直接后处理并重排时间轴：
+
+```powershell
+# 先 dry-run 看会砍掉多少秒
+python tools/audio_rework.py --wav state/runs/<run>/voiceover.wav --src state/runs/<run>/talkcraft/remotion/src --dry-run
+# 正式执行（--out 可与 --wav 相同，覆盖前自动备份为 .bak；src 内文件首次修改也备份为 .bak）
+python tools/audio_rework.py --wav state/runs/<run>/voiceover.wav --src state/runs/<run>/talkcraft/remotion/src --out state/runs/<run>/voiceover.wav
+```
+
+- 默认参数：静音阈值 `-38 dBFS`、只处理 `≥0.40s` 的静音、普通停顿保留 `0.45s`、段落边界保留 `0.60s`、`atempo=1.10`、`loudnorm=I=-15:TP=-1.5:LRA=11`（可用 `--speed/--pause/--para-pause/--silence-db/--min-silence/--lufs` 调整）
+- 时间映射 `newT = warp(t) / speed`：自动重写 `timing.json`（`totalSec/paragraphs/cues/chars/asrSegments`）、`cues.json`、`src/*.srt`；工具自带 `--selftest` 纯逻辑自检
+- **不自动改**场景里写死的锚点：改完把 `SHOTS`、`Root.tsx` 时长、`S1/S2` 之外的 `at(...)` 字面量按新 `timing.json` 同步，再 `npx tsc --noEmit` 后重渲染
+- 响度核对（`voiceover.wav` 应约 mean −16 dB / max −1.5 dB）：
+  ```powershell
+  ffmpeg -hide_banner -i state/runs/<run>/voiceover.wav -af volumedetect -f null -
+  ```
+
 ### 字幕校正
 
 faster-whisper 对模型名、英文缩写、专有名词识别差。以 `script.txt` 为准逐条校正文字，保留 SRT 时间轴；过长 cue 按时间比例拆分。字幕以 1–2 行、每行 ≤18 个汉字为宜。
@@ -365,7 +386,12 @@ python sop.py lensflow <run>
 - 用 `circle-match-iris` / light-leak 做转场
 - 深靛蓝底 + 青绿/紫罗兰/品红/香槟金/珊瑚多彩 washes，文字近白，bloom 提亮（配色可按主题调整）
 - 用户提供的图片/插画用 `AnimeCutIn` 类组件：圆角玻璃卡 + Ken Burns + 按幕调色，避开字幕，单次 3–5 秒
-- **画中画（PIP）主播**：用户提供循环人物视频时，用 Remotion `<OffthreadVideo muted loop>` 放在右下角，圆角/圆形遮罩 + 细描边，宽约 300–360px（1080p 下），避开字幕与关键数据；它一直循环播放，像主播在讲解
+- **画中画（PIP）主播**：用户提供循环人物视频时，用 `@remotion/media` 的 `<Video src={staticFile(...)} loop muted>`（自带 `OffthreadVideo` 没有 `loop` prop，不会循环）放在右下角，圆形/圆角遮罩 + 渐变描边环 + 细描边，宽约 300–360px（1080p 下），避开字幕与关键数据；可加常驻铭牌（直播点 + 名字 + 4 根跳动音柱），像主播在讲解。完整组件见 `docs/remotion-patterns.md` 第 4 节
+- **淡动态背景板 / 环境动效 / 章节进度条**（画面更丰富但不抢字，经 252 秒成片验证）：
+  - 淡背景板：插画/图片压到 960px JPG 放 `public/painter/`，按分镜轮播 + 缓慢平移/推近 + 1.8s 交叉淡化，`BASE_OP≈0.46`、`screen` 叠加 + 中心/底栏压暗层
+  - 环境动效：旋转 conic 光束 + 30 个确定性漂浮光斑 + 每 8.5s 一颗流星
+  - 顶部章节进度条：5px 流光进度 + 分镜刻度 + 发光播放头，挂在 `<Transitions />` 之后
+  - 代码与压图命令见 `docs/remotion-patterns.md`（第 1–3 节）
 - **灵感卡**：分镜/动效卡住时翻 `docs/visual-recipes.md`（awesome-opus5-5-videos 精选 14 条）——只借「形式概念 + 视觉规则 + 节奏约束」，改写成 Remotion 镜头，不直接搬单文件 HTML 或 prompt；看原片走卡片里的原帖链接
 
 输出 `talkcraft/first_shot_preview.mp4`，1920×1080@30，H.264+AAC。
@@ -406,14 +432,20 @@ python sop.py approve <run> d3 --note "用户指定 BGM"
 python sop.py montage <run>
 ```
 
-`sop.py montage` 用 ffmpeg 直接把 BGM 混入整片（侧链压缩：人声出现时 BGM 让位，开头淡入 / 结尾淡出），并生成 `timeline.otio`（视频轨 + BGM 轨）。等价滤镜：
+`sop.py montage` 用 ffmpeg 直接把 BGM 混入整片（侧链压缩：人声出现时 BGM 让位，开头淡入 / 结尾淡出，末尾限幅防削波），并生成 `timeline.otio`（视频轨 + BGM 轨）。等价滤镜：
 
 ```text
 [0:a]asplit=2[v][sc];
-[1:a]volume=0.18,afade=t=in:st=0:d=1.5,afade=t=out:st=<时长-1.8>:d=1.8[bg];
-[bg][sc]sidechaincompress=threshold=0.06:ratio=8:attack=15:release=350[duck];
-[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]
+[1:a]volume=1.4,afade=t=in:st=0:d=1.5,afade=t=out:st=<时长-1.8>:d=1.8[bg];
+[bg][sc]sidechaincompress=threshold=0.22:ratio=3.5:attack=15:release=350[duck];
+[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.92:level=false[a]
 ```
+
+- BGM 音量用 `volume=1.4`（BGM 文件本身可先 `volume=0.72` 压一层再给 `sop.py bgm`，成片里 BGM 约比人声低 6dB 为佳）；`sidechaincompress` 用 `threshold=0.22:ratio=3.5` 做温和让位（旧参数 `0.06/8` 太激进，BGM 几乎听不见）
+- 混完必须用 `volumedetect` 核对：人声清晰、BGM 可闻、`max_volume` 不高于 −1dB（不削波）；必要时用 `blackdetect` 查黑帧
+  ```powershell
+  ffmpeg -hide_banner -i state/runs/<run>/final_montage.mp4 -af volumedetect -f null -
+  ```
 
 输出 `final_montage.mp4` 和 `timeline.otio`。
 
@@ -469,6 +501,11 @@ python sop.py deliver <run>
 | `clone_ref_too_long` | 参考音频 >20 秒 | 适配器会自动裁 9 秒；仍报错就手动裁 |
 | `REF_TOO_SHORT` | 参考音频太短（<1KB） | 换 10–30 秒干净人声 |
 | 配音语速不对 | 参考音频被加速/降速 | 用 `atempo` 调整参考音频，不用 `speed` 参数 |
+| 语速偏慢 / 停顿太长 / 人声偏小 | 需要后处理并重排时间轴 | `tools/audio_rework.py --wav ... --src talkcraft/remotion/src [--dry-run]`，再同步场景锚点 |
+| 重排配音后字幕/画面错位 | `timing.json` 变了，场景锚点/`SHOTS`/`Root.tsx` 没同步 | 按新 `timing.json` 改 `at(...)` 字面量与时长 → `npx tsc --noEmit` → 重渲染 |
+| PIP 人物不循环 / 只有一帧 | 用了 `OffthreadVideo`（无 `loop` prop） | 改用 `@remotion/media` 的 `<Video loop muted>` |
+| 成片人声比 `voiceover.wav` 低约 3dB | Remotion 输出编码/声道差异（实测源 −15.9dB → 视频内 −18.9dB，无削波） | 正常现象；用 `volumedetect` 核对即可，不要靠重渲修 |
+| BGM 几乎听不见 / 人声被压 | montage 侧链太激进或 BGM 太小声 | 确认 `sop.py montage` 为 `volume=1.4` + `threshold=0.22:ratio=3.5` + `alimiter=limit=0.92:level=false`；BGM 源约比人声低 6dB |
 | 字幕英文/模型名错 | whisper 识别差 | 以 `script.txt` 校正文字，保留时间轴 |
 | `NO_SCRIPT` | 还没写 `script.txt` | 先写完整口播稿 |
 | `GATE_LOCKED` | S1/A1/D1/D2/D3 门禁未确认 | 按 `sop.py status <run>` 的 next 逐步确认 |
@@ -509,7 +546,7 @@ python sop.py deliver <run>
 ## 16. 交给任意 Agent 的启动提示词（可直接复制）
 
 ```text
-你在 StarCof-openvideomaker 仓库工作，执行任意主题的克隆口播视频流水线（v2.2）。
+你在 StarCof-openvideomaker 仓库工作，执行任意主题的克隆口播视频流水线（v2.3）。
 先读 docs/AGENT_GUIDE.zh-CN.md，严格按里面的流程和门禁执行。
 
 硬性规则：
@@ -533,13 +570,14 @@ python sop.py deliver <run>
 - [ ] 模型测评预设：`benchmark.json` 有真实数据与 evidence，无编造
 - [ ] `script.txt` 口语自然、与事实/benchmark 数字一致，且经用户确认（`script_review.json`）
 - [ ] `assets/` 素材有来源记录（`sources.json`），清单经用户确认（`asset_review.json`）
-- [ ] `voiceover.wav` 用的是用户参考音频，时长符合要求（默认 40–80 秒）
+- [ ] `voiceover.wav` 用的是用户参考音频，时长符合要求（默认 40–80 秒），`volumedetect` 约 mean −16dB / max ≤ −1.5dB
+- [ ] 重排过配音时间轴：`timing.json` / `cues.json` / `*.srt` 与场景锚点、`SHOTS`、`Root.tsx` 已同步
 - [ ] `subtitles.srt` 文字已校正、时间轴对齐
 - [ ] D1 已确认或合规跳过
 - [ ] D2 首镜有用户确认记录（`first_shot.json`）
 - [ ] `talkcraft_output.mp4` 时长与配音一致、无占位镜头
 - [ ] D3 BGM 有用户确认（`bgm.mp3`）
-- [ ] `final_montage.mp4` 有 BGM、人声清晰、无爆音
+- [ ] `final_montage.mp4` 有 BGM、人声清晰、无爆音（`volumedetect` max ≤ −1dB）、无黑帧
 - [ ] `timeline.otio` 可打开、轨道正确
 - [ ] `delivery/<run>/` 完整且体积合理
 - [ ] 未调用任何发布/投稿接口

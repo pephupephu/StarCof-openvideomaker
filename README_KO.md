@@ -172,6 +172,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Agent skill 진입점](skills/openvideomaker/SKILL.md)
 - [영상 기술 조사](docs/video-tech-research.md)
 - [비주얼 인스피레이션 카드](docs/visual-recipes.md) — awesome-opus5-5-videos에서 고른 모션 그래픽 아이디어 14선 (기법만 참고, 프롬프트는 복사하지 않음)
+- [Remotion 컴포넌트 패턴](docs/remotion-patterns.md) — 바로 붙여 넣는 은은한 움직이는 배경판, 앰비언트 효과, 챕터 진행 막대, 상주 프레젠터 PIP
+- 보이스오버 후처리 도구 — `tools/audio_rework.py`: 긴 무음 압축 + 속도 향상 + 라우드니스 정규화 + 타임라인 재매핑
 
 ---
 

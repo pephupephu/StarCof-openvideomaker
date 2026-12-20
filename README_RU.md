@@ -172,6 +172,8 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 - [Точка входа skill](skills/openvideomaker/SKILL.md)
 - [Исследование видео-технологий](docs/video-tech-research.md) — обзор open-source репозиториев Remotion/видео и лицензий
 - [Карточки визуального вдохновения](docs/visual-recipes.md) — 14 идей моушн-графики из awesome-opus5-5-videos (брать приёмы, а не промпты)
+- [Паттерны компонентов Remotion](docs/remotion-patterns.md) — готовые к вставке лёгкий анимированный фон, слой окружающих эффектов, полоса прогресса глав и постоянный PIP ведущего
+- Инструмент постобработки озвучки — `tools/audio_rework.py`: сжатие длинных пауз, ускорение, нормализация громкости и пересчёт таймлайна
 
 ---
 

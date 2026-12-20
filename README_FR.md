@@ -172,6 +172,8 @@ La configuration est écrite dans `config.json` (**ignoré par git**). Ne commit
 - [Entrée du skill agent](skills/openvideomaker/SKILL.md)
 - [Recherche technologique vidéo](docs/video-tech-research.md) — dépôts open source Remotion/vidéo et licences
 - [Fiches d'inspiration visuelle](docs/visual-recipes.md) — 14 idées de motion design tirées d'awesome-opus5-5-videos (reprendre les techniques, pas les prompts)
+- [Modèles de composants Remotion](docs/remotion-patterns.md) — fond animé discret, couche d'ambiance, barre de progression des chapitres et PIP présentateur prêts à coller
+- Outil de post-traitement de la voix off — `tools/audio_rework.py` : raccourcir les longues pauses, accélérer, normaliser le volume et remapper la timeline
 
 ---
 

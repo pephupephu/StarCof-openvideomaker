@@ -172,6 +172,8 @@ Die Konfiguration wird in `config.json` gespeichert (**in .gitignore**). Persön
 - [Agent-Skill-Einstieg](skills/openvideomaker/SKILL.md)
 - [Video-Technik-Recherche](docs/video-tech-research.md) — Open-Source-Repos zu Remotion/Video und Lizenzen
 - [Visuelle Inspirationskarten](docs/visual-recipes.md) — 14 kuratierte Motion-Graphics-Ideen aus awesome-opus5-5-videos (Techniken übernehmen, keine Prompts)
+- [Remotion-Komponentenmuster](docs/remotion-patterns.md) — direkt einfügbare dezente Hintergrundtafel, Umgebungs-Effekte, Kapitel-Fortschrittsleiste und Moderator-PIP
+- Voiceover-Nachbearbeitungstool — `tools/audio_rework.py`: lange Pausen kürzen, beschleunigen, Lautheit normalisieren, Zeitachse neu abbilden
 
 ---
 

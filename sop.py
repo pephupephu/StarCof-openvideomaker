@@ -1071,10 +1071,10 @@ def cmd_montage(a):
         die("BAD_VIDEO", "无法读取 talkcraft_output.mp4 时长")
     out = rd / "final_montage.mp4"
     fade_out = max(0.0, dur - 1.8)
-    fc = (f"[0:a]asplit=2[v][sc];[1:a]volume=0.18,afade=t=in:st=0:d=1.5,"
+    fc = (f"[0:a]asplit=2[v][sc];[1:a]volume=1.4,afade=t=in:st=0:d=1.5,"
           f"afade=t=out:st={fade_out:.2f}:d=1.8[bg];"
-          f"[bg][sc]sidechaincompress=threshold=0.06:ratio=8:attack=15:release=350[duck];"
-          f"[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
+          f"[bg][sc]sidechaincompress=threshold=0.22:ratio=3.5:attack=15:release=350[duck];"
+          f"[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.92:level=false[a]")
     args = [ff, "-y", "-v", "error", "-i", str(rd / "talkcraft_output.mp4"), "-i", str(rd / "bgm.mp3"),
             "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
             "-t", f"{dur:.3f}", str(out)]
