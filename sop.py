@@ -181,6 +181,21 @@ def run_logged(args, cwd, log_path, timeout=3600):
     return rc, tail(log_path, 8)
 
 
+def _parse_loudnorm(text):
+    """从 ffmpeg loudnorm 量测输出里取 measured_* JSON；取不到返回 None（调用方退回单遍）。"""
+    ms = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", text)
+    if not ms:
+        return None
+    try:
+        d = json.loads(ms[-1])
+        keys = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+        if any(d.get(k) in (None, "", "-inf") for k in keys):
+            return None
+        return d
+    except Exception:
+        return None
+
+
 def probe_duration(path, cfg):
     ff = Path(cfg.get("ffmpeg") or "")
     exe = None
@@ -1075,10 +1090,28 @@ def cmd_montage(a):
           f"afade=t=out:st={fade_out:.2f}:d=1.8[bg];"
           f"[bg][sc]sidechaincompress=threshold=0.22:ratio=3.5:attack=15:release=350[duck];"
           f"[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.92:level=false[a]")
+    premix = rd / "logs" / "montage_premix.wav"
     args = [ff, "-y", "-v", "error", "-i", str(rd / "talkcraft_output.mp4"), "-i", str(rd / "bgm.mp3"),
-            "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+            "-filter_complex", fc, "-map", "[a]", "-c:a", "pcm_s16le", "-ar", "48000", "-t", f"{dur:.3f}", str(premix)]
+    rc, tl = run_logged(args, rd, rd / "logs" / "montage.log", timeout=1800)
+    if rc != 0 or not premix.exists() or premix.stat().st_size < 1000:
+        die("MONTAGE_FAILED", f"rc={rc}; 见 runs/{rid}/logs/montage.log", tl)
+    # 两遍 loudnorm 母带 -14 LUFS（先量测再线性归一，避免单遍动态模式压瞬态；规范借自 doorlessai/explainer-video）
+    ln_base = "loudnorm=I=-14:TP=-1.5:LRA=11"
+    rc, tl = run_logged([ff, "-hide_banner", "-nostats", "-i", str(premix), "-af", ln_base + ":print_format=json",
+                         "-f", "null", "-"], rd, rd / "logs" / "loudnorm.log", timeout=600)
+    measured = _parse_loudnorm((rd / "logs" / "loudnorm.log").read_text(encoding="utf-8", errors="replace"))
+    if measured:
+        af = (f"{ln_base}:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+              f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:"
+              f"offset={measured['target_offset']}:linear=true,aresample=48000")
+    else:
+        af = ln_base + ",aresample=48000"
+    args = [ff, "-y", "-v", "error", "-i", str(rd / "talkcraft_output.mp4"), "-i", str(premix),
+            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k",
             "-t", f"{dur:.3f}", str(out)]
     rc, tl = run_logged(args, rd, rd / "logs" / "montage.log", timeout=1800)
+    premix.unlink(missing_ok=True)
     if rc != 0 or not out.exists() or out.stat().st_size < 10000:
         die("MONTAGE_FAILED", f"rc={rc}; 见 runs/{rid}/logs/montage.log", tl)
     frames = int(round(dur * fps))

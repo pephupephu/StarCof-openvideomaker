@@ -422,7 +422,7 @@ python sop.py approve <run> d3 --note "user-selected BGM"
 python sop.py montage <run>
 ```
 
-`sop.py montage` mixes BGM into the full video with ffmpeg (sidechain compression: BGM ducks under voice, fade-in at start / fade-out at end, limiter at the end against clipping) and writes `timeline.otio` (video track + BGM track). Equivalent filter graph:
+`sop.py montage` mixes BGM into the full video with ffmpeg (sidechain compression: BGM ducks under voice, fade-in at start / fade-out at end, limiter against clipping), runs two-pass `loudnorm` to master the mix at **-14 LUFS** (`I=-14:TP=-1.5:LRA=11`, `linear=true` from the first-pass measurement, then `aresample=48000`; falls back to single-pass if measurement fails), and writes `timeline.otio` (video track + BGM track). Equivalent mix filter graph:
 
 ```text
 [0:a]asplit=2[v][sc];
@@ -520,6 +520,7 @@ Creates `delivery/<run>/` with `final_montage.mp4`, `talkcraft_output.mp4`, `tim
 | `Vincentwei1021/video-shotcraft` | 124 shot cards + demos | Apache-2.0 |
 | `Vincentwei1021/video-talkcraft` | Talking-head video skill | See repo LICENSE |
 | `yihui-dev/awesome-opus5-5-videos` | 703 code-animation prompts (visual inspiration cards, see docs/visual-recipes.md) | MIT (the list; prompts/videos belong to their creators) |
+| `doorlessai/explainer-video` | High-retention explainer skill (3s hook / progressive build / type budget / readcheck / -14 LUFS master; methods only, see docs/director-playbook.md) | MIT |
 | `debpalash/VoiceStudio` | Local cloned TTS | AGPL-3.0 |
 | `Remocn/remocn` | 935 Remotion components/transitions | MIT |
 | `@remotion/effects` + `@remotion/luts` | LUT/color/light leaks | Remotion License (needs ≥4.0.526) |

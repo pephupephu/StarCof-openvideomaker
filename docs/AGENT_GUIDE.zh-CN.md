@@ -449,6 +449,9 @@ python sop.py montage <run>
 
 输出 `final_montage.mp4` 和 `timeline.otio`。
 
+- 母带：混音先落临时 wav，再走**两遍 `loudnorm`** 归一到 **-14 LUFS**（`I=-14:TP=-1.5:LRA=11`，第二遍用第一遍的 `measured_*` 做 `linear=true` 线性归一，再 `aresample=48000`；量测失败退回单遍）。规范借自 `doorlessai/explainer-video` 的 `mix_master.py`，详见 `docs/director-playbook.md`。
+- 混完核对时，`volumedetect` 的 `mean_volume` 应落在 -17 ~ -14 dB 附近（人声清晰、BGM 可闻）。
+
 > 注意：`AI-Montage-Agent` 是**预告片高光剪辑**工具，对 60 秒整片只会输出 2–3 秒高光，不能用于整片混音；本仓库的 `sop.py montage` 已改为直接 ffmpeg 混音，不再依赖它。
 
 ### 11.3 交付
@@ -530,6 +533,7 @@ python sop.py deliver <run>
 | `Vincentwei1021/video-shotcraft` | 124 张镜头卡 + demo | Apache-2.0 |
 | `Vincentwei1021/video-talkcraft` | 口播视频 skill | 见仓库 LICENSE |
 | `yihui-dev/awesome-opus5-5-videos` | 703 条代码动画 prompt 合集（视觉灵感卡，见 docs/visual-recipes.md） | MIT（列表本身；各 prompt/视频归原作者） |
+| `doorlessai/explainer-video` | 高留存解释视频 skill（3 秒钩子 / 渐进搭建 / 类型预算 / readcheck / -14 LUFS 母带；只借方法，见 docs/director-playbook.md） | MIT |
 | `debpalash/VoiceStudio` | 本地克隆 TTS | AGPL-3.0 |
 | `Remocn/remocn` | 935 个 Remotion 组件/转场 | MIT |
 | `@remotion/effects` + `@remotion/luts` | LUT/调色/漏光 | Remotion License（需 ≥4.0.526） |

@@ -177,6 +177,7 @@ Configuration is saved to `config.json`, which is **gitignored**. Keep your pers
 - [Video tech research](docs/video-tech-research.md) — survey of Remotion/video open-source repos and licenses
 - [Visual inspiration cards](docs/visual-recipes.md) — 14 curated motion-graphics ideas from awesome-opus5-5-videos (borrow techniques, not prompts)
 - [Remotion component patterns](docs/remotion-patterns.md) — paste-ready faint animated backdrop, ambient layer, chapter rail and presenter PIP
+- [Director playbook](docs/director-playbook.md) — retention-first hooks, 3.5–5s beat pacing, type budget, -14 LUFS mastering and QA gate (borrowed from doorlessai/explainer-video, MIT)
 - Voiceover post-processing tool — `tools/audio_rework.py`: trim long pauses, speed up, normalize loudness and remap the timeline
 
 ---

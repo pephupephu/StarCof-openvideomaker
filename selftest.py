@@ -171,6 +171,17 @@ def main():
                            encoding="utf-8", errors="replace")
         assert r.returncode == 0 and "OTIO_OK" in r.stdout, r.stdout + r.stderr
 
+        # loudnorm 量测 JSON 解析（两遍母带 -14 LUFS）
+        code = ("import os,sys,json; os.environ['MR_STATE_DIR']=sys.argv[1]; sys.path.insert(0,sys.argv[2]); "
+                "import sop; "
+                "d={'input_i':'-18.2','input_tp':'-2.1','input_lra':'6.5','input_thresh':'-28.5','target_offset':'0.2'}; "
+                "m=sop._parse_loudnorm('x\\n'+json.dumps(d)+'\\ny'); "
+                "assert m and m['input_i']=='-18.2' and m['target_offset']=='0.2'; "
+                "assert sop._parse_loudnorm('no json') is None; print('LN_OK')")
+        r = subprocess.run([sys.executable, "-c", code, str(tmp), str(ROOT)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        assert r.returncode == 0 and "LN_OK" in r.stdout, r.stdout + r.stderr
+
         # talkcraft 输出 + montage 产物
         rc, out = run(tmp, "deliver", rid)
         assert rc != 0 and "NOT_READY" in out, out
