@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | 日本語 | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
 **AI Agent 駆動・テーマ自由の動画制作パイプライン。任意のテーマや台本を、約 60 秒の声クローン・Remotion モーショングラフィックス・字幕付き動画にし、BGM をミックスして編集可能なパッケージとして納品します——台本・素材・生成前に人間の承認ゲートを設けています。**

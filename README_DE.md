@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | Deutsch
 
 **Eine agentengesteuerte, themenunabhängige Videoproduktions-Pipeline: verwandelt jedes Thema oder Skript in ein rund 60-sekündiges Video mit geklonter Stimme, Remotion-Motion-Graphics, Untertiteln, gemischter BGM und einem editierbaren Lieferpaket — mit menschlichen Freigabe-Gates vor Skript, Material und Generierung.**

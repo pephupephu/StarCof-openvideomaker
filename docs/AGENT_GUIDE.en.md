@@ -1,6 +1,6 @@
 # StarCof OpenVideoMaker · Agent Guide (English)
 
-Version: v2.3 (2026-12-20)
+Version: v2.5 (2026-12-22)
 Audience: any coding agent that can read/write files and run commands (OpenCode, Claude Code, Codex, etc.).
 Goal: turn **any topic** (explainers, product intros, news breakdowns, tutorials, model reviews, ...) into an editable ~60s cloned-voice video package — reproducible, no auto-publishing.
 
@@ -432,6 +432,8 @@ python sop.py montage <run>
 ```
 
 - BGM level uses `volume=1.4` (optionally pre-attenuate the BGM file with `volume=0.72` before `sop.py bgm`; aim for BGM about 6 dB below the voice); `sidechaincompress=threshold=0.22:ratio=3.5` gives gentle ducking (the old `0.06/8` was too aggressive and buried the BGM)
+- If the BGM is shorter than the video, `sop.py montage` now loops it (`-stream_loop -1`) to fill the full length (it never truncates the voice); for a seamless seam, pre-extend it with ffmpeg `acrossfade=d=4` to ≥ video length before `sop.py bgm`
+- Synced script text: `python tools/timed_script.py <run-dir>` writes `台词同步文本.txt` (paragraph timeline + per-cue subtitle timecodes)
 - Always verify with `volumedetect`: clear voice, audible BGM, `max_volume` ≤ −1 dB (no clipping); optionally check for black frames with `blackdetect`
   ```powershell
   ffmpeg -hide_banner -i state/runs/<run>/final_montage.mp4 -af volumedetect -f null -

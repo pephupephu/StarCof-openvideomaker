@@ -1091,7 +1091,8 @@ def cmd_montage(a):
           f"[bg][sc]sidechaincompress=threshold=0.22:ratio=3.5:attack=15:release=350[duck];"
           f"[v][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.92:level=false[a]")
     premix = rd / "logs" / "montage_premix.wav"
-    args = [ff, "-y", "-v", "error", "-i", str(rd / "talkcraft_output.mp4"), "-i", str(rd / "bgm.mp3"),
+    # BGM 短于成片时 -stream_loop -1 循环铺满（否则 amix duration=first 会在 BGM 结束时截断人声）
+    args = [ff, "-y", "-v", "error", "-i", str(rd / "talkcraft_output.mp4"), "-stream_loop", "-1", "-i", str(rd / "bgm.mp3"),
             "-filter_complex", fc, "-map", "[a]", "-c:a", "pcm_s16le", "-ar", "48000", "-t", f"{dur:.3f}", str(premix)]
     rc, tl = run_logged(args, rd, rd / "logs" / "montage.log", timeout=1800)
     if rc != 0 or not premix.exists() or premix.stat().st_size < 1000:

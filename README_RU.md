@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | Русский | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
 **Управляемый ИИ-агентом конвейер производства видео без привязки к теме: превращает любую тему или сценарий в ~60-секундное видео с клонированным голосом, моушн-графикой Remotion, субтитрами, сведённой BGM и редактируемым пакетом поставки — с человеческими гейтами перед сценарием, материалами и генерацией.**

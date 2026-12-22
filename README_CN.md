@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | 简体中文 | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
 **一条由 AI Agent 驱动、不限定主题的视频流水线：把任意主题做成约 60 秒、克隆人声、带 Remotion 动效与字幕的视频，自动混入 BGM，并交付可编辑的完整视频包——在台词、素材、生成前都有人工确认门禁。**

@@ -1,6 +1,6 @@
 # StarCof OpenVideoMaker · 任意 Agent 使用指南（简体中文）
 
-版本：v2.3（2026-12-20）
+版本：v2.5（2026-12-22）
 适用对象：任何能读写文件、执行命令的编码 Agent（OpenCode / Claude Code / Codex 等）。
 目标：**任意主题**（知识科普、产品介绍、资讯解读、教程、模型测评……）都能做成一条 60 秒左右的克隆口播视频包，全程可复现、可编辑、不自动发布。
 
@@ -450,6 +450,8 @@ python sop.py montage <run>
 输出 `final_montage.mp4` 和 `timeline.otio`。
 
 - 母带：混音先落临时 wav，再走**两遍 `loudnorm`** 归一到 **-14 LUFS**（`I=-14:TP=-1.5:LRA=11`，第二遍用第一遍的 `measured_*` 做 `linear=true` 线性归一，再 `aresample=48000`；量测失败退回单遍）。规范借自 `doorlessai/explainer-video` 的 `mix_master.py`，详见 `docs/director-playbook.md`。
+- BGM 短于成片：`sop.py montage` 会 `-stream_loop -1` 自动循环铺满（不会截断人声）；想接缝无缝可先用 ffmpeg `acrossfade=d=4` 把原曲延长到 ≥ 成片时长再 `sop.py bgm`。
+- 台词同步文本：`python tools/timed_script.py <run目录>` 生成《台词同步文本.txt》（段落时间轴 + 逐句字幕时间码）。
 - 混完核对时，`volumedetect` 的 `mean_volume` 应落在 -17 ~ -14 dB 附近（人声清晰、BGM 可闻）。
 
 > 注意：`AI-Montage-Agent` 是**预告片高光剪辑**工具，对 60 秒整片只会输出 2–3 秒高光，不能用于整片混音；本仓库的 `sop.py montage` 已改为直接 ffmpeg 混音，不再依赖它。

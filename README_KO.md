@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | 한국어 | [Español](README_ES.md) | [Français](README_FR.md) | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
 **주제 제한 없는 AI 에이전트 기반 영상 제작 파이프라인: 어떤 주제나 대본이든 약 60초 분량의 음성 복제·Remotion 모션 그래픽·자막 영상으로 만들고, BGM을 믹스해 편집 가능한 패키지로 납품합니다 — 대본, 소재, 생성 전에 사람 승인 게이트가 있습니다.**

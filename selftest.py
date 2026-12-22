@@ -182,6 +182,21 @@ def main():
                            encoding="utf-8", errors="replace")
         assert r.returncode == 0 and "LN_OK" in r.stdout, r.stdout + r.stderr
 
+        # 台词同步文本工具自检（script + timing + cues → 段落/逐句时间轴）
+        tproto = grd / "talkcraft" / "remotion" / "src"
+        tproto.mkdir(parents=True, exist_ok=True)
+        (tproto / "timing.json").write_text(json.dumps({
+            "totalSec": 2.0,
+            "paragraphs": [{"start": 0.0, "end": 2.0, "charStart": 0, "charEnd": 2}],
+            "chars": [{"ch": "测"}, {"ch": "试"}],
+        }), encoding="utf-8")
+        (tproto / "cues.json").write_text(json.dumps([{"start": 0.05, "end": 2.0, "text": "测试"}]), encoding="utf-8")
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "timed_script.py"), str(grd)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        assert r.returncode == 0 and (grd / "台词同步文本.txt").exists(), r.stdout + r.stderr
+        ts_txt = (grd / "台词同步文本.txt").read_text(encoding="utf-8-sig")
+        assert "一、段落时间轴" in ts_txt and "[00:00.1 → 00:02.0]  测试" in ts_txt, ts_txt
+
         # talkcraft 输出 + montage 产物
         rc, out = run(tmp, "deliver", rid)
         assert rc != 0 and "NOT_READY" in out, out

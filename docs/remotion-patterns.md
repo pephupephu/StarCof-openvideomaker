@@ -1,6 +1,6 @@
 # Remotion 可复用组件模式（淡背景板 / 环境动效 / 章节进度条 / 主播 PIP）
 
-本页是经过一条 252 秒成片验证的可直接粘贴的 Remotion 组件模式（TSX），用来解决「底太死、画面不够丰富、缺少章节感、缺常驻主播」四类常见反馈，同时**不抢前景文字和字幕**。
+本页是经过 252 秒与 310 秒两条成片验证的可直接粘贴的 Remotion 组件模式（TSX），用来解决「底太死、画面不够丰富、缺少章节感、缺常驻主播」四类常见反馈，同时**不抢前景文字和字幕**。§6–§9 是 310 秒长片（实拍生活段 + 对照收尾）新增的模式与踩坑。
 
 约定（按你的 talkcraft 工程改一下 import 即可）：
 
@@ -39,7 +39,7 @@ const BY_SHOT: Record<string, string[]> = {
   s6_ending: ['p06.jpg', 'p24.jpg', 'p28.jpg'],
 };
 const FADE = 1.8;      // 交叉淡化秒数
-const BASE_OP = 0.46;  // 背景板最大不透明度（0.40–0.50 不抢字；画面偏暗可加到 0.55）
+const BASE_OP = 0.60;  // 背景板最大不透明度：0.60 更明显/清新（用户嫌底太淡）；含蓄一点用 0.40–0.50
 
 type Slot = {src: string; start: number; end: number; index: number};
 const SLOTS: Slot[] = (() => {
@@ -80,7 +80,7 @@ export const PainterBackdrop: React.FC = () => {
             objectFit: 'cover',
             objectPosition: 'center 34%',
             transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sc.toFixed(3)})`,
-            filter: 'saturate(1.12) brightness(0.94)',
+            filter: 'saturate(1.14) brightness(1.06)',
           }}
         />
       </AbsoluteFill>
@@ -95,8 +95,8 @@ export const PainterBackdrop: React.FC = () => {
       <AbsoluteFill
         style={{
           background: [
-            'radial-gradient(1150px 760px at 50% 44%, rgba(18,25,62,0.42), rgba(18,25,62,0.14) 62%, rgba(18,25,62,0) 100%)',
-            'linear-gradient(180deg, rgba(14,20,52,0.34) 0%, rgba(14,20,52,0.06) 26%, rgba(14,20,52,0.16) 58%, rgba(10,15,42,0.68) 100%)',
+            'radial-gradient(1150px 760px at 50% 44%, rgba(18,25,62,0.30), rgba(18,25,62,0.08) 62%, rgba(18,25,62,0) 100%)',
+            'linear-gradient(180deg, rgba(14,20,52,0.22) 0%, rgba(14,20,52,0.04) 26%, rgba(14,20,52,0.10) 58%, rgba(10,15,42,0.58) 100%)',
           ].join(','),
         }}
       />
@@ -105,7 +105,7 @@ export const PainterBackdrop: React.FC = () => {
 };
 ```
 
-> 调参：背景太抢 → 降 `BASE_OP` 或加深压暗层；换图只改 `BY_SHOT`（每个分镜 2–5 张，按该分镜时长均分）；不存在的 shot id 回退到 `p24.jpg`。
+> 调参：背景太抢 → 降 `BASE_OP` 或加深压暗层；**用户嫌背景板太暗/看不清 → `BASE_OP` 提到 0.60、`brightness(1.06)`、压暗层照上面减淡，同时把 `Environment.tsx` 的幕底色提亮（如深海军蓝 `#142B5C` → `#244C7A`）并减弱暗角**；换图只改 `BY_SHOT`（每个分镜 2–5 张，按该分镜时长均分）；不存在的 shot id 回退到 `p24.jpg`。
 
 ---
 
@@ -391,3 +391,92 @@ export const HostPip: React.FC = () => {
   - 右上角进度条贴顶、刻度对齐分镜切换点
   - PIP 在右下角不压字幕、铭牌名字正确、音柱在动
 - 重排配音时间轴（`tools/audio_rework.py`）后，`SHOTS` / `TOTAL_FRAMES` 变了，这些组件会自动跟随；但场景里写死的 `at(...)` 锚点仍需手工同步。
+
+---
+
+## 6. 真实素材轮播 `S7Life`（OffthreadVideo + trimBefore + 交叉淡入）
+
+**作用**：结尾情绪段把用户的实拍/生成生活片段（如 7 段 × ~3s）全屏轮播，字幕 / PIP / 章节条仍由外层负责。每个素材按词锚切一个 `<Sequence>`。
+
+- 素材自带片头水彩/白闪时用 `trimBefore={60}`（2.0s）跳过最宽的开场（新版 Remotion 把 `startFrom` 改名 `trimBefore`，旧名仍可用但会告警）
+- **后一段单层淡入盖住前一段**（前一段不淡出），避免两层同时降到 50% 透出黑底
+- `<OffthreadVideo muted>` 只取画面；Ken Burns：`scale 1.06→1.12` + 奇偶交替横移
+- 末段最后 10 帧淡出；每段起点 `whoosh 0.14`；左上 `01 / 07` + 场景短句 pill，底部渐变遮罩托字幕
+
+```tsx
+// 每段一层：外层 Sequence 控制起止，内层用帧号做淡入与推拉
+<Sequence key={src} from={startF} durationInFrames={hold + (isLast ? 0 : 12)}>
+  <ClipLayer idx={idx} src={src} hold={hold} fadeOut={isLast} />
+</Sequence>
+
+const ClipLayer: React.FC<{idx: number; src: string; hold: number; fadeOut: boolean}> = ({idx, src, hold, fadeOut}) => {
+  const f = useCurrentFrame();
+  const p = Math.min(1, Math.max(0, f / Math.max(1, hold)));
+  const op = Math.min(1, f / 12) * (fadeOut ? 1 - Math.min(1, Math.max(0, (f - (hold - 10)) / 10)) : 1);
+  const scale = 1.06 + 0.06 * p;
+  const dx = (idx % 2 === 0 ? 1 : -1) * 14 * (p - 0.5);
+  return (
+    <AbsoluteFill style={{opacity: op, overflow: 'hidden'}}>
+      <AbsoluteFill style={{transform: `scale(${scale}) translateX(${dx}px)`}}>
+        <OffthreadVideo src={staticFile(src)} muted trimBefore={60} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+```
+
+> 校验：`最长段帧数 + trimBefore ≤ 素材总帧数`；每段起点来自 `makeAnchors(段号, shot.from)`，不要手敲秒数。
+
+---
+
+## 7. 对照卡 + 逐词高亮 `Marked`（`S8Finale`）
+
+**作用**：把「AI 做得到 vs 真实生活」写成 3 行对照；左卡冷色（AI 侧），右卡暖色（真实侧），中间 `≠` 徽章在右卡出现时弹入；长句里被念到的关键词随词锚点亮。
+
+```tsx
+// 主文案按词锚分段：念到的词从 C.text 渐变到 C.gold + 轻弹 + 暖光
+const Marked: React.FC<{f: number; main: string; marks: {text: string; at: number}[]; size: number}> = ({f, main, marks, size}) => {
+  const parts: React.ReactNode[] = [];
+  let rest = main;
+  let key = 0;
+  while (rest.length > 0) {
+    let next: {idx: number; m: {text: string; at: number}} | null = null;
+    for (const m of marks) {
+      const idx = rest.indexOf(m.text);
+      if (idx >= 0 && (next === null || idx < next.idx)) next = {idx, m};
+    }
+    if (!next) { parts.push(<span key={key++}>{rest}</span>); break; }
+    if (next.idx > 0) parts.push(<span key={key++}>{rest.slice(0, next.idx)}</span>);
+    const on = Math.min(1, Math.max(0, (f - next.m.at) / 5));
+    parts.push(
+      <span key={key++} style={{color: `rgb(${Math.round(247 - (247 - 255) * on)},${Math.round(249 - (249 - 196) * on)},${Math.round(255 - (255 - 107) * on)})`,
+        background: `rgba(255,196,107,${0.3 * on})`, borderRadius: 10, padding: '0 6px', margin: '0 2px', display: 'inline-block'}}>
+        {next.m.text}
+      </span>,
+    );
+    rest = rest.slice(next.idx + next.m.text.length);
+  }
+  return <span style={{fontFamily: FONT.cn, fontWeight: 800, fontSize: size, lineHeight: 1.25, whiteSpace: 'nowrap'}}>{parts}</span>;
+};
+```
+
+- 循环背景同样用 `@remotion/media` 的 `<Video src={staticFile('life/xx.mp4')} loop muted objectFit="cover" />`，再压 `brightness(0.42)` + 深色/暖色渐变，文字才立得住
+- 布局避开右下 PIP：对照卡只占 `x 96–1436`（PIP 在 1550 起），行动卡两列 660×166；金句统一 `top ≤ 640`
+- 幕间切换：每幕整层 `opacity + translateY` 淡出后再挂下一幕；首段转场在 `aFast - 14` 开始淡出，不与下一幕叠字
+
+---
+
+## 8. 首镜前后反差钩子 `PhaseHook`
+
+- 开头 4–7 秒做「四年前（新奇玩具） VS 四年后（替你上班 / 写代码 / 剪视频）」左右卡，VS 徽章居中，三连逐条砸入，再整体退出接 2027 开场
+- 退场时机必须晚于最后一条落地的词锚：`HOOK_OUT = A('剪视频') + 12` 后再淡出；下一段 `PhaseA` 用 `startF` 在 2027 第一字落地前 ~16 帧入场（`startF = D_FRAMES[0] - 16`），避免钩子提前淡出或两段叠字
+- 钩子段独立成 `s1hook.tsx`，PhaseA 只多接一个可选 `startF` 参数，不动原有时序
+
+---
+
+## 9. 长片收尾与交付踩坑
+
+- **BGM 短于成片**：v2.5 起 `sop.py montage` 用 `-stream_loop -1` 自动循环铺满（旧写法 `amix duration=first` 会在 BGM 结束时截断人声）；想接缝听不出断点，可先用 ffmpeg `acrossfade=d=4` 把原曲延长到 ≥ 成片时长再 `sop.py bgm`
+- **核对 BGM 可闻**：在 `cues.json` 里找旁白停顿间隙，原声轨几乎静音（< −55 dB）而混音仍有 −25 ~ −20 dB 电平即正常；成片 `-14.0 LUFS`、`max_volume ≤ −1 dB`
+- **台词同步文本**：`python tools/timed_script.py <run目录>` 生成《台词同步文本.txt》（段落时间轴 + 逐句字幕时间码）
+- **改稿后的锚点重排**：台词或语速变化后按「重跑 voice → ASR → timing → SHOTS 帧数 → Root.tsx durationInFrames → 各年场景锚点」顺序改，锚点用旧字序脚本核对，不要肉眼改秒数

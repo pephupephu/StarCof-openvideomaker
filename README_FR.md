@@ -1,5 +1,9 @@
 # StarCof OpenVideoMaker
 
+<p align="center">
+  <img src="assets/logo.jpg" alt="StarCof OpenVideoMaker" width="200" />
+</p>
+
 [English](README.md) | [简体中文](README_CN.md) | [繁體中文](README_TW.md) | [日本語](README_JP.md) | [한국어](README_KO.md) | [Español](README_ES.md) | Français | [Русский](README_RU.md) | [Português](README_PT.md) | [Deutsch](README_DE.md)
 
 **Un pipeline de production vidéo piloté par agent IA et agnostique au sujet : transformez n'importe quel sujet ou script en une vidéo d'environ 60 secondes avec voix clonée, motion graphics Remotion, sous-titres, BGM mixée et un pack de livraison éditable — avec des validations humaines avant le script, les ressources et la génération.**
