@@ -27,6 +27,7 @@ It **never publishes automatically**.
 - **Five human gates enforced in code** — S1 script, A1 assets, D1 footage selection, D2 first-shot approval, D3 BGM approval.
 - **Interactive setup** — `sop.py setup` asks for every local path; if something is missing it prints the download URL instead of failing silently.
 - **Agent-friendly** — compact CLI output (≤24 lines), logs to files, and a token-discipline guide for subagents.
+- **Full open-source toolchain** — [TOOLCHAIN.en.md](docs/TOOLCHAIN.en.md) lists every tool (TTS, ASR, rendering, mixing, asset download, optional image/video generation) with download URLs and agent rules for missing tools (prompt manual download or auto-install).
 - **Multi-language docs** — READMEs in 10 languages plus detailed Chinese/English agent guides.
 
 ---
@@ -60,6 +61,10 @@ intel → user picks a model → new → benchmark (real data) → brief → the
 | VoiceStudio (OmniVoice Studio) | Local cloned TTS on `127.0.0.1:3900` | https://github.com/debpalash/VoiceStudio |
 | video-talkcraft | Motion-design skill (optional, recommended) | https://github.com/Vincentwei1021/video-talkcraft |
 | video-shotcraft | 124 shot cards + demos (optional) | https://github.com/Vincentwei1021/video-shotcraft |
+| ComfyUI (optional) | Local AI image / video generation workflows | https://github.com/comfyanonymous/ComfyUI |
+| Remotion (npm per project) | Code-driven motion graphics rendering | https://github.com/remotion-dev/remotion |
+
+Full list with detection, auto/manual install commands and agent rules: [docs/TOOLCHAIN.en.md](docs/TOOLCHAIN.en.md).
 
 **Hardware**: GPU with 8GB+ VRAM recommended (12GB+ ideal) for OmniVoice; 16GB+ RAM; 30GB+ free disk (60GB+ recommended).
 
@@ -175,6 +180,7 @@ Configuration is saved to `config.json`, which is **gitignored**. Keep your pers
 
 ## Documentation
 
+- [Full toolchain & open-source stack](docs/TOOLCHAIN.en.md) — every tool, download URL, `doctor` detection, auto/manual install commands, agent rules for missing tools
 - [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — complete workflow, setup, TTS pitfalls, gates, troubleshooting, checklist
 - [Agent Guide (简体中文)](docs/AGENT_GUIDE.zh-CN.md) — 完整流程、环境、踩坑、门禁、排错
 - [Agent skill entry](skills/openvideomaker/SKILL.md)

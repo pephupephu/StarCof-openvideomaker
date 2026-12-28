@@ -6,11 +6,11 @@ description: 任意主题的克隆口播视频流水线（StarCof OpenVideoMaker
 # StarCof OpenVideoMaker v2.5（省 token Agent 入口）
 
 先确认仓库根目录（下称 `<REPO>`）。所有状态、日志、产物在 `<REPO>\state\`；只通过 `sop.py` 操作，**不要读日志 / 不要 cat JSON / 不要复述 SOP 原文**。
-完整环境、命令、门禁、踩坑、交付清单见 `<REPO>\docs\AGENT_GUIDE.zh-CN.md`（需要细节时再读）。
+完整环境、命令、门禁、踩坑、交付清单见 `<REPO>\docs\AGENT_GUIDE.zh-CN.md`（需要细节时再读）；全部开源工具、下载地址、各阶段技术栈与缺工具处理规范见 `<REPO>\docs\TOOLCHAIN.zh-CN.md`。
 命令里的 `sop.py` 指 `python <REPO>\sop.py`（用 `sop.py setup` 选定的 Python；下文简写）。
 
 ## 流程（每步只回用户 ≤5 行）
-1. `sop.py doctor` 体检；缺项如实告诉用户，并给 `sop.py setup` 或下载链接（Python / ffmpeg / yt-dlp / VoiceStudio / Node.js / video-talkcraft）。
+1. `sop.py doctor` 体检；缺项如实告诉用户，并给 `sop.py setup` 或下载链接（Python / ffmpeg / yt-dlp / VoiceStudio / Node.js / video-talkcraft）；用户同意可按 `docs/TOOLCHAIN.zh-CN.md` 的 winget/pip/git 命令自动安装，装完复跑 doctor。参考音频或 VoiceStudio 缺失必须停下，禁止默认音色。
 2. 创建任务（二选一）：
    - **任意主题**：`sop.py init "<主题或标题>" --slug <英文短名>`。
    - **模型测评预设**：`sop.py intel` → 候选原样给用户选 → `sop.py new <编号>` → `sop.py benchmark <run>`（free-model-radar 真实数据，找不到就停，**绝不伪造**）→ `sop.py brief <run>`。

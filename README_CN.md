@@ -27,6 +27,7 @@ StarCof OpenVideoMaker 是面向任意编码 Agent（OpenCode / Claude Code / Co
 - **五道人工门禁（代码强制）** — S1 台词、A1 素材、D1 素材候选、D2 首镜、D3 BGM。
 - **交互式配置** — `sop.py setup` 逐项询问本地路径；路径缺失会提示并给出下载地址。
 - **对 Agent 友好** — CLI 输出 ≤24 行、长输出落日志、附 token 纪律指南。
+- **全流程开源工具清单** — [TOOLCHAIN.zh-CN.md](docs/TOOLCHAIN.zh-CN.md) 列出配音、字幕、渲染、混音、素材下载、可选生图/生视频全部工具与下载地址；缺工具时 Agent 按规范提示手动下载或自动安装。
 - **多语言文档** — 10 种语言 README + 中英文详细 Agent 指南。
 
 ---
@@ -60,6 +61,10 @@ intel → 用户选题 → new → benchmark（真实数据）→ brief → 之�
 | VoiceStudio（OmniVoice Studio） | 本地克隆 TTS，`127.0.0.1:3900` | https://github.com/debpalash/VoiceStudio |
 | video-talkcraft | 动效规范 skill（可选，建议） | https://github.com/Vincentwei1021/video-talkcraft |
 | video-shotcraft | 124 张镜头卡 + demo（可选） | https://github.com/Vincentwei1021/video-shotcraft |
+| ComfyUI（可选） | 本地 AI 生图 / 生视频工作流 | https://github.com/comfyanonymous/ComfyUI |
+| Remotion（工程内 npm 安装） | 代码化动效渲染 | https://github.com/remotion-dev/remotion |
+
+完整清单（含检测方式、自动/手动安装命令、Agent 缺工具处理规范）见 [docs/TOOLCHAIN.zh-CN.md](docs/TOOLCHAIN.zh-CN.md)。
 
 **硬件**：建议 GPU 8GB+ 显存（12GB+ 更佳）跑 OmniVoice；内存 16GB+；空闲磁盘 30GB+（建议 60GB+）。
 
@@ -175,6 +180,7 @@ python sop.py setup --python <PYTHON_EXE> --ffmpeg <FFMPEG_EXE> --ref <REF_AUDIO
 
 ## 文档
 
+- [全流程技术栈与开源工具清单](docs/TOOLCHAIN.zh-CN.md) — 每个工具的作用、下载地址、`doctor` 检测、自动/手动安装命令与 Agent 缺工具规范
 - [Agent 使用指南（简体中文）](docs/AGENT_GUIDE.zh-CN.md) — 完整流程、环境、TTS 踩坑、门禁、排错、验收清单
 - [Agent Guide (English)](docs/AGENT_GUIDE.en.md) — full workflow, setup, TTS pitfalls, gates, troubleshooting
 - [Agent skill 入口](skills/openvideomaker/SKILL.md)
